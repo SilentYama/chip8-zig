@@ -2,6 +2,9 @@
 .zig-cache/
 zig-out/
 
+# ROMs: third-party files under their own licenses, kept locally only
+roms/
+
 # Machine-specific notes, never committed
 .private/
 CLAUDE.local.md

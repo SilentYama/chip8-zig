@@ -22,7 +22,10 @@
     {
       "id": "romPath",
       "type": "promptString",
-      "description": "Path of the ROM to run, relative to the project folder"
+      "description": "Path of the ROM to run, relative to the project folder",
+      // Pressing Enter runs the IBM logo test ROM. ROMs live in the
+      // git-ignored `roms/` folder, since they are third-party files.
+      "default": "roms/test-suite/2-ibm-logo.ch8"
     }
   ]
 }

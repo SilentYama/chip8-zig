@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-chip8-zig is a CHIP-8 emulator in Zig, meant to be a small, finished public repo: a clean core, tests against known test ROMs, a desktop frontend and a browser demo.
+chip8-zig is a CHIP-8 emulator in Zig, meant to be a small, finished public repo: a clean core, tests against known test ROMs, a terminal frontend and a browser demo.
 The open work is in `ROADMAP.md`.
 
 ## Toolchain
@@ -14,9 +14,11 @@ The open work is in `ROADMAP.md`.
 ## Architecture
 
 - `src/core/` is the module `chip8`, the machine alone: it never allocates and never touches files, clocks or OS randomness. The frontend passes in the ROM bytes, the PRNG seed, the key states and the 60 Hz timer tick; keeping it that way is what lets one core serve the desktop, wasm32 and deterministic tests.
-- `src/desktop/` is the native frontend, today a headless runner that prints the screen as text; SDL3 is the planned window, input and audio layer.
+- `src/desktop/` is the native frontend, today a headless runner that prints the screen as text. It is meant to become a terminal UI on libvaxis, chosen over a graphical window: the terminal is the screen, and libvaxis reports key releases (Windows console events, kitty keyboard protocol), which CHIP-8's held-key checks need.
+- The browser build is a separate frontend on the same core: wasm32, a canvas page on GitHub Pages.
 - Behaviour that differs between CHIP-8 interpreters (the quirks) goes behind an explicit setting, never hard-coded to one interpreter.
 - Tests live next to the code in `test` blocks; `src/core/root.zig` references every file so `zig build test` reaches them all.
+- ROMs are third-party files and stay out of git in `roms/`: Timendus' chip8-test-suite (GPL-3.0) in `roms/test-suite/`, games in `roms/games/`. Programs from the CHIP-8 Archive (`JohnEarnest/chip8Archive`) are CC0, so those may ship with the browser demo.
 
 ## Style
 
