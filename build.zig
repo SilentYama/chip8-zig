@@ -1,6 +1,6 @@
 //! Build script.
 //!
-//! `zig build` compiles the desktop runner into `zig-out/bin`,
+//! `zig build` compiles the desktop frontend into `zig-out/bin`,
 //! `zig build run -- <rom>` builds and runs it on a ROM,
 //! `zig build test` runs the unit tests of the emulation core.
 
@@ -14,9 +14,16 @@ pub fn build(b: *std.Build) void {
 
     // The emulation core is a module of its own, imported as `@import("chip8")`.
     // Keeping it apart means it compiles without any frontend code, so the
-    // desktop runner, a browser build and the tests all import the same core.
+    // desktop frontend, a browser build and the tests all import the same core.
     const core = b.addModule("chip8", .{
         .root_source_file = b.path("src/core/root.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+
+    // libvaxis draws the terminal UI and reads the keyboard, key releases
+    // included. Only the desktop frontend imports it; the core stays free of it.
+    const vaxis = b.dependency("vaxis", .{
         .target = target,
         .optimize = optimize,
     });
@@ -29,6 +36,7 @@ pub fn build(b: *std.Build) void {
             .optimize = optimize,
             .imports = &.{
                 .{ .name = "chip8", .module = core },
+                .{ .name = "vaxis", .module = vaxis.module("vaxis") },
             },
         }),
     });
@@ -42,7 +50,7 @@ pub fn build(b: *std.Build) void {
     const run_cmd = b.addRunArtifact(exe);
     run_cmd.step.dependOn(b.getInstallStep());
     run_cmd.addPassthruArgs();
-    const run_step = b.step("run", "Run the desktop runner (pass the ROM path after --)");
+    const run_step = b.step("run", "Run the desktop frontend (pass the ROM path after --)");
     run_step.dependOn(&run_cmd.step);
 
     // `zig build test`: compile the core with its `test` blocks into a test

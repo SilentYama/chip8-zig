@@ -2,7 +2,7 @@
 
 A CHIP-8 emulator written in Zig.
 
-> Work in progress: the emulator runs the whole original instruction set, except 0NNN, which called the COSMAC VIP's own machine code, but there is no live screen or keyboard input yet, so games cannot be played.
+> Work in progress: the emulator runs the whole original instruction set, except 0NNN, which called the COSMAC VIP's own machine code, and shows the screen live in the terminal, but it does not read the keypad yet, so games cannot be played.
 
 CHIP-8 is a small virtual machine from the 1970s, made so that games could be written once and run on the hobby computers of the time, starting with the COSMAC VIP.
 It has 4 KiB of memory, 16 registers, a 64x32 monochrome screen and a 16-key hexadecimal keypad, which makes it the usual first step into emulation.
@@ -18,7 +18,12 @@ zig build run -- path/to/rom.ch8   # builds and runs a ROM
 zig build test                     # runs the unit tests of the core
 ```
 
-There is no window yet: the runner executes the ROM for a fixed number of instructions, then prints the screen to the terminal as text.
+## Running
+
+`chip8 path/to/rom.ch8` runs the ROM inside the terminal, with no window of its own: the screen needs 66x20 cells, and a terminal with true colour.
+`-` and `+` change the speed in instructions per frame, and `Esc` quits.
+
+`chip8 --headless path/to/rom.ch8` runs the ROM for a fixed number of instructions without the terminal UI, then prints the final screen as text.
 
 ## Layout
 

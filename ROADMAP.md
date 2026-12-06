@@ -10,13 +10,13 @@ Status: `[ ]` to do · `[~]` in progress · `[x]` done (then swept to the archiv
 
 ## To do  (top = next)
 
+- [~] DESKTOP - **Terminal UI** - a libvaxis frontend that runs the emulator inside the terminal, with no window of its own.
+  - [x] Screen drawn with half-block characters, two pixels per cell (64x32 pixels in 64x16 cells).
+  - [x] 60 Hz frame loop with an adjustable number of instructions per frame.
+  - [ ] Keypad on the 1234/QWER/ASDF/ZXCV keys, held state from key releases (Windows console events, kitty keyboard protocol).
+  - [ ] Buzzer through the terminal bell.
 - [ ] TESTS - **Test ROM suite** - run Timendus' chip8-test-suite headlessly and compare each final screen with a reference image.
 - [ ] TESTS - **CI** - GitHub Actions running `zig build test` and the test ROMs on every push.
-- [ ] DESKTOP - **Terminal UI** - a libvaxis frontend that runs the emulator inside the terminal, with no window of its own.
-  - [ ] Screen drawn with half-block characters, two pixels per cell (64x32 pixels in 64x16 cells).
-  - [ ] Keypad on the 1234/QWER/ASDF/ZXCV keys, held state from key releases (Windows console events, kitty keyboard protocol).
-  - [ ] 60 Hz frame loop with an adjustable number of instructions per frame.
-  - [ ] Buzzer through the terminal bell.
 - [ ] CORE - **Quirks** - per-interpreter behaviour behind a setting, with profiles for the COSMAC VIP, SUPER-CHIP and modern CHIP-8.
 - [ ] WEB - **Browser build** - wasm32 core with a canvas page on GitHub Pages, shipping CC0 games from the CHIP-8 Archive and loading ROMs from disk.
 - [ ] TOOLS - **Debugger panels** - registers, stack, memory and disassembly next to the screen in the terminal UI, with pause and single step.

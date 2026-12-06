@@ -1,6 +1,8 @@
 # Zig build cache and output
 .zig-cache/
 zig-out/
+# Dependencies unpacked by the build; build.zig.zon pins them by hash
+zig-pkg/
 
 # ROMs: third-party files under their own licenses, kept locally only
 roms/

@@ -14,7 +14,8 @@ The open work is in `ROADMAP.md`.
 ## Architecture
 
 - `src/core/` is the module `chip8`, the machine alone: it never allocates and never touches files, clocks or OS randomness. The frontend passes in the ROM bytes, the PRNG seed, the key states and the 60 Hz timer tick; keeping it that way is what lets one core serve the desktop, wasm32 and deterministic tests.
-- `src/desktop/` is the native frontend, today a headless runner that prints the screen as text. It is meant to become a terminal UI on libvaxis, chosen over a graphical window: the terminal is the screen, and libvaxis reports key releases (Windows console events, kitty keyboard protocol), which CHIP-8's held-key checks need.
+- `src/desktop/` is the native frontend: a terminal UI on libvaxis (`tui.zig`), chosen over a graphical window because the terminal is the screen and libvaxis reports key releases (Windows console events, kitty keyboard protocol), which CHIP-8's held-key checks need. `--headless` runs a ROM without the UI and prints the final screen as text, for checks from a script.
+- libvaxis has no release for Zig 0.17, so `build.zig.zon` pins a commit of its main branch; read its API in the copy the build unpacks to `zig-pkg/vaxis-*/src/`, not from memory, since it changes between commits.
 - The browser build is a separate frontend on the same core: wasm32, a canvas page on GitHub Pages.
 - Behaviour that differs between CHIP-8 interpreters (the quirks) goes behind an explicit setting, never hard-coded to one interpreter.
 - Tests live next to the code in `test` blocks; `src/core/root.zig` references every file so `zig build test` reaches them all.

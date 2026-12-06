@@ -3,14 +3,22 @@
     // It leaves out "zig" because it already lives in the Zig package namespace.
     .name = .chip8,
     // Kept in step with the latest version in CHANGELOG.md.
-    .version = "0.2.4",
+    .version = "0.3.0",
     // Unique identity of this package, generated once by the Zig toolchain.
     // Together with `name` it tells an update of this package apart from a fork.
     .fingerprint = 0xa61914ab0b01ea95, // Changing this has security and trust implications.
     // The Zig release this code is written and tested against. Zig still
     // breaks its standard library and build APIs between releases.
     .minimum_zig_version = "0.17.1",
-    .dependencies = .{},
+    .dependencies = .{
+        // The terminal UI library. Its tags predate Zig 0.17, so it is pinned
+        // to a commit of its main branch; `zig fetch --save=vaxis
+        // git+https://github.com/rockorager/libvaxis#<commit>` moves the pin.
+        .vaxis = .{
+            .url = "git+https://github.com/rockorager/libvaxis#25b4bd7371cc3c32049e103ab292a525a1ecb7a7",
+            .hash = "vaxis-0.6.0-BWNV_G8gDgCNWI48cFKWal2NROjTRQXumw3ssMDeD6jt",
+        },
+    },
     // Files that make up the package when another project fetches it.
     .paths = .{
         "build.zig",

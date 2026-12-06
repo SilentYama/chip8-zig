@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-06
+
+ROMs now run live in the terminal.
+
+### Added
+
+- **Terminal UI** - `chip8 <rom>` shows the screen inside the terminal at 60 frames per second, two pixels per character cell.
+- **Speed control** - `-` and `+` change the number of instructions run per frame, shown in the status line.
+
+### Changed
+
+- **Headless runner** - the text dump of the final screen moved behind `--headless`.
+
 ## [0.2.4] - 2026-12-06
 
 ### Added
