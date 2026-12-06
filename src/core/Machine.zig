@@ -155,14 +155,18 @@ pub fn setKey(self: *Machine, key: u4, pressed: bool) void {
 /// Executes one decoded instruction. By now `pc` already points past it,
 /// which is the address jumps, calls and skips work from.
 fn execute(self: *Machine, instruction: Instruction) StepError!void {
-    _ = self;
-    // TODO: implement the instruction groups; every arm below still reports its instruction as unimplemented.
+    // TODO: implement the remaining instruction groups; their arms below still report the instruction as unimplemented.
     switch (instruction.group) {
-        // 00E0 clears the screen, 00EE returns from a subroutine. 0NNN, a call
-        // into COSMAC VIP machine code, cannot be emulated and is ignored.
-        0x0 => return error.UnimplementedOpcode,
+        // The 0 group is told apart by the whole word, not by its first nibble alone.
+        0x0 => switch (instruction.raw()) {
+            // 00E0 clears the screen.
+            0x00E0 => self.display = @splat(false),
+            // 00EE returns from a subroutine; any other 0NNN is a call into
+            // COSMAC VIP machine code, which an emulator cannot run.
+            else => return error.UnimplementedOpcode,
+        },
         // 1NNN jumps to NNN.
-        0x1 => return error.UnimplementedOpcode,
+        0x1 => self.pc = instruction.nnn(),
         // 2NNN calls the subroutine at NNN.
         0x2 => return error.UnimplementedOpcode,
         // 3XNN skips the next instruction if VX == NN.
@@ -172,26 +176,70 @@ fn execute(self: *Machine, instruction: Instruction) StepError!void {
         // 5XY0 skips the next instruction if VX == VY.
         0x5 => return error.UnimplementedOpcode,
         // 6XNN sets VX = NN.
-        0x6 => return error.UnimplementedOpcode,
-        // 7XNN adds NN to VX, leaving the carry flag VF alone.
-        0x7 => return error.UnimplementedOpcode,
+        0x6 => self.v[instruction.x] = instruction.nn(),
+        // 7XNN adds NN to VX, leaving the carry flag VF alone: a sum past 255
+        // wraps around (`+%=`) and the carry is simply lost.
+        0x7 => self.v[instruction.x] +%= instruction.nn(),
         // 8XY0-8XYE: arithmetic and logic between VX and VY, chosen by N.
         0x8 => return error.UnimplementedOpcode,
         // 9XY0 skips the next instruction if VX != VY.
         0x9 => return error.UnimplementedOpcode,
         // ANNN sets I = NNN.
-        0xA => return error.UnimplementedOpcode,
+        0xA => self.i = instruction.nnn(),
         // BNNN jumps to NNN + V0.
         0xB => return error.UnimplementedOpcode,
         // CXNN sets VX to a random byte masked with NN.
         0xC => return error.UnimplementedOpcode,
         // DXYN draws the N-row sprite at I to (VX, VY); VF = 1 if a lit pixel was erased.
-        0xD => return error.UnimplementedOpcode,
+        0xD => self.draw(instruction),
         // EX9E / EXA1 skip the next instruction if the key in VX is / is not held.
         0xE => return error.UnimplementedOpcode,
         // FX07-FX65: timers, waiting for a key, I arithmetic, font, BCD, register dump and load.
         0xF => return error.UnimplementedOpcode,
     }
+}
+
+/// DXYN: draws the sprite of N rows stored at I, with its top left corner at
+/// column VX, row VY, then sets VF to 1 if that turned off a lit pixel and to
+/// 0 otherwise.
+///
+/// A sprite is 8 pixels wide and one byte per row, bit 7 being the leftmost
+/// pixel. Drawing XORs it onto the screen: every set bit flips the pixel under
+/// it, so drawing the same sprite twice in the same place erases it again,
+/// which is how CHIP-8 programs move things. Games read VF as a collision
+/// check, since a pixel turned off means two sprites overlapped.
+fn draw(self: *Machine, instruction: Instruction) void {
+    // Read both coordinates before VF changes, because X or Y may be F itself.
+    // The starting position wraps around the screen: x = 70 means column 6.
+    const left = self.v[instruction.x] % display_width;
+    const top = self.v[instruction.y] % display_height;
+
+    var erased = false;
+    for (0..instruction.n) |row| {
+        // TODO: put clipping behind a quirk setting; XO-CHIP wraps sprites around the screen edges instead.
+        // The sprite itself does not wrap: rows past the bottom edge and
+        // columns past the right edge are cut off, as on the COSMAC VIP.
+        const y = top + row;
+        if (y >= display_height) break;
+
+        // The address wraps at the end of memory, like `fetch`.
+        const address: u12 = @truncate(self.i + row);
+        const sprite_row = self.memory[address];
+
+        for (0..8) |column| {
+            const x = left + column;
+            if (x >= display_width) break;
+
+            // Bit 7 is column 0, bit 6 column 1, and so on.
+            const bit = @as(u8, 0x80) >> @intCast(column);
+            if (sprite_row & bit == 0) continue;
+
+            const index = y * display_width + x;
+            if (self.display[index]) erased = true;
+            self.display[index] = !self.display[index];
+        }
+    }
+    self.v[0xF] = @intFromBool(erased);
 }
 
 const testing = std.testing;
@@ -227,7 +275,8 @@ test "fetch reads two bytes big-endian and wraps at the end of memory" {
 
 test "a failed step leaves pc on the failing instruction" {
     var machine: Machine = .init(0);
-    try machine.loadRom(&.{ 0x00, 0xE0 });
+    // FX33 (BCD) is one of the instructions not executed yet.
+    try machine.loadRom(&.{ 0xF0, 0x33 });
     try testing.expectError(error.UnimplementedOpcode, machine.step());
     try testing.expectEqual(@as(u12, program_start), machine.pc);
 }
@@ -246,4 +295,90 @@ test "tickTimers counts down and stops at zero" {
     machine.tickTimers();
     try testing.expectEqual(@as(u8, 0), machine.delay_timer);
     try testing.expectEqual(@as(u8, 0), machine.sound_timer);
+}
+
+/// A fresh machine that has loaded `program` and run its first `steps`
+/// instructions, for the instruction tests below.
+fn testRun(program: []const u8, steps: usize) !Machine {
+    var machine: Machine = .init(0);
+    try machine.loadRom(program);
+    for (0..steps) |_| try machine.step();
+    return machine;
+}
+
+test "00E0 clears the screen" {
+    var machine: Machine = .init(0);
+    try machine.loadRom(&.{ 0x00, 0xE0 });
+    machine.display[0] = true;
+    machine.display[machine.display.len - 1] = true;
+    try machine.step();
+    try testing.expect(std.mem.allEqual(bool, &machine.display, false));
+}
+
+test "1NNN jumps to NNN" {
+    const machine = try testRun(&.{ 0x1A, 0xBC }, 1);
+    try testing.expectEqual(@as(u12, 0xABC), machine.pc);
+}
+
+test "6XNN sets VX to NN" {
+    const machine = try testRun(&.{ 0x6A, 0x05 }, 1);
+    try testing.expectEqual(@as(u8, 0x05), machine.v[0xA]);
+}
+
+test "7XNN adds NN to VX, wrapping past 255 without touching VF" {
+    const machine = try testRun(&.{
+        0x6F, 0x07, // VF = 7
+        0x6A, 0xFF, // VA = 255
+        0x7A, 0x02, // VA += 2
+    }, 3);
+    try testing.expectEqual(@as(u8, 0x01), machine.v[0xA]);
+    try testing.expectEqual(@as(u8, 0x07), machine.v[0xF]);
+}
+
+test "ANNN sets I to NNN" {
+    const machine = try testRun(&.{ 0xA2, 0xF0 }, 1);
+    try testing.expectEqual(@as(u16, 0x2F0), machine.i);
+}
+
+/// Program for the DXYN tests: draws the two-row sprite stored at its end at
+/// column 3, row 2, then draws it again in the same place.
+const sprite_test_program = [_]u8{
+    0x6F, 0x01, // 0x200: VF = 1, so a draw that erases nothing must clear it
+    0xA2, 0x0C, // 0x202: I = 0x20C, the sprite below
+    0x60, 0x03, // 0x204: V0 = 3
+    0x61, 0x02, // 0x206: V1 = 2
+    0xD0, 0x12, // 0x208: draw 2 rows at (V0, V1)
+    0xD0, 0x12, // 0x20A: draw them again
+    0xA0, // 0x20C: sprite row 0, pixels in columns 0 and 2
+    0x40, // 0x20D: sprite row 1, a pixel in column 1
+};
+
+test "DXYN draws a sprite at (VX, VY) and clears VF when nothing is erased" {
+    const machine = try testRun(&sprite_test_program, 5);
+    try testing.expect(machine.pixel(3, 2));
+    try testing.expect(!machine.pixel(4, 2));
+    try testing.expect(machine.pixel(5, 2));
+    try testing.expect(machine.pixel(4, 3));
+    try testing.expectEqual(@as(usize, 3), std.mem.countScalar(bool, &machine.display, true));
+    try testing.expectEqual(@as(u8, 0), machine.v[0xF]);
+}
+
+test "DXYN erases a sprite drawn twice and sets VF" {
+    const machine = try testRun(&sprite_test_program, 6);
+    try testing.expect(std.mem.allEqual(bool, &machine.display, false));
+    try testing.expectEqual(@as(u8, 1), machine.v[0xF]);
+}
+
+test "DXYN wraps the starting position but clips the sprite at the edges" {
+    const machine = try testRun(&.{
+        0xA2, 0x08, // 0x200: I = 0x208, the sprite below
+        0x60, 0x7C, // 0x202: V0 = 124, which wraps to column 60
+        0x61, 0x3F, // 0x204: V1 = 63, which wraps to row 31, the last one
+        0xD0, 0x12, // 0x206: draw 2 rows at (V0, V1)
+        0xFF, 0xFF, // 0x208: two full rows of 8 pixels
+    }, 4);
+    // Only the 4 pixels of row 31 that fit before the right edge are lit:
+    // nothing comes back on the left side or on the top row.
+    for (60..display_width) |x| try testing.expect(machine.pixel(x, 31));
+    try testing.expectEqual(@as(usize, 4), std.mem.countScalar(bool, &machine.display, true));
 }

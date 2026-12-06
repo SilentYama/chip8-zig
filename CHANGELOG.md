@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-06
+
+### Added
+
+- **First instructions** - the emulator runs 00E0, 1NNN, 6XNN, 7XNN, ANNN and DXYN, enough to draw the IBM logo and CHIP-8 logo test ROMs.
+
 ## [0.1.1] - 2026-12-06
 
 Internal maintenance only; no user-facing changes.
