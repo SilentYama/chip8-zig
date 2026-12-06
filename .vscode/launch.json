@@ -14,9 +14,11 @@
       "cwd": "${workspaceFolder}",
       // Rebuild first, so the debugger never runs a stale executable.
       "preLaunchTask": "zig build",
-      // The terminal UI needs a real console to draw in and read keys from,
-      // which the terminal panel is and the debug console is not.
-      "console": "integratedTerminal"
+      // The terminal UI runs in a console window of its own, which closes when
+      // the program ends. The terminal panel would not do: it never reports
+      // key releases, and stopping the debugger there kills the program
+      // before it can restore the terminal, leaving the panel unusable.
+      "console": "newExternalWindow"
     }
   ],
   "inputs": [

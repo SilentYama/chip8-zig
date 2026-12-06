@@ -12,6 +12,7 @@ const Io = std.Io;
 const Allocator = std.mem.Allocator;
 const chip8 = @import("chip8");
 const vaxis = @import("vaxis");
+const Keypad = @import("Keypad.zig");
 const shared = @import("shared.zig");
 
 const Machine = chip8.Machine;
@@ -19,6 +20,8 @@ const Machine = chip8.Machine;
 /// The events the UI reacts to; libvaxis delivers only the kinds named here.
 const Event = union(enum) {
     key_press: vaxis.Key,
+    key_release: vaxis.Key,
+    focus_out,
     winsize: vaxis.Winsize,
 };
 
@@ -55,8 +58,11 @@ pub fn run(io: Io, gpa: Allocator, environ_map: *std.process.Environ.Map, machin
     const writer = tty.writer();
 
     // Deinit puts the terminal back as it was: main screen, cursor shown,
-    // normal input mode.
-    var vx = try vaxis.init(io, gpa, environ_map, .{});
+    // normal input mode. On a terminal that speaks the kitty keyboard
+    // protocol, `report_events` asks it for key releases and repeats.
+    var vx = try vaxis.init(io, gpa, environ_map, .{
+        .kitty_keyboard_flags = .{ .report_events = true },
+    });
     defer vx.deinit(gpa, writer);
 
     // The loop reads the terminal on a thread of its own and queues the
@@ -70,12 +76,21 @@ pub fn run(io: Io, gpa: Allocator, environ_map: *std.process.Environ.Map, machin
     // Size the screen now: on Windows no resize event arrives at startup.
     try vx.resize(gpa, writer, try tty.getWinsize());
 
-    var ui: Ui = .{ .machine = machine, .rom_name = rom_name };
+    // A terminal with the kitty keyboard protocol, which `queryTerminal` has
+    // just detected and enabled, reports releases for sure. Any other one may
+    // or may not, and the keypad finds out from the first release it gets.
+    var ui: Ui = .{
+        .machine = machine,
+        .rom_name = rom_name,
+        .keypad = .{ .releases_reported = vx.caps.kitty_keyboard },
+    };
     const clock: Io.Clock = .awake;
     var next_frame = clock.now(io);
     while (true) {
         while (try loop.tryEvent()) |event| switch (event) {
-            .key_press => |key| if (!ui.handleKey(key)) return,
+            .key_press => |key| if (!ui.handlePress(key)) return,
+            .key_release => |key| if (keypadKey(key)) |keypad_key| ui.keypad.release(keypad_key),
+            .focus_out => ui.keypad.releaseAll(),
             .winsize => |size| try vx.resize(gpa, writer, size),
         };
         ui.runFrame();
@@ -97,6 +112,7 @@ pub fn run(io: Io, gpa: Allocator, environ_map: *std.process.Environ.Map, machin
 const Ui = struct {
     machine: *Machine,
     rom_name: []const u8,
+    keypad: Keypad,
     /// Instructions run per frame.
     speed: u16 = shared.default_speed,
     /// Why the machine stopped, or null while it runs. A stopped machine
@@ -108,8 +124,14 @@ const Ui = struct {
     status_buffer: [256]u8 = undefined,
 
     /// Acts on a key press. Returns false when the key asks to quit.
-    fn handleKey(self: *Ui, key: vaxis.Key) bool {
+    fn handlePress(self: *Ui, key: vaxis.Key) bool {
+        // Checked first, since C is also a keypad key.
         if (key.matches(vaxis.Key.escape, .{}) or key.matches('c', .{ .ctrl = true })) return false;
+
+        if (keypadKey(key)) |keypad_key| {
+            self.keypad.press(keypad_key);
+            return true;
+        }
 
         // The speed moves by about a tenth of its value, so it covers the
         // whole range in a few dozen presses and still moves by 1 when low.
@@ -119,9 +141,13 @@ const Ui = struct {
         return true;
     }
 
-    /// Runs one frame of instructions, then ticks the timers once.
+    /// Runs one frame of instructions with the keys held at its start, then
+    /// ticks the timers once.
     fn runFrame(self: *Ui) void {
+        defer self.keypad.endFrame();
         if (self.stopped != null) return;
+
+        self.keypad.apply(self.machine);
         for (0..self.speed) |_| {
             self.machine.step() catch |err| {
                 self.stopped = err;
@@ -160,16 +186,20 @@ const Ui = struct {
             .width = layout_width,
             .height = status_rows,
         });
-        const text = if (self.stopped) |err|
-            self.format("{s} stopped at 0x{X:0>3}: opcode {X:0>4} {s}.   Esc to quit", .{
+        if (self.stopped) |err| {
+            // The reason can be longer than a line, so it may take both.
+            const text = self.format("{s} stopped at 0x{X:0>3}: opcode {X:0>4} {s}. Esc to quit.", .{
                 self.rom_name,
                 self.machine.pc,
                 self.machine.fetch().raw(),
                 shared.stopReason(err),
-            })
-        else
-            self.format("{s}   {d} instructions per frame (- and + to change)   Esc to quit", .{ self.rom_name, self.speed });
-        _ = status.printSegment(.{ .text = text }, .{ .wrap = .word });
+            });
+            _ = status.printSegment(.{ .text = text }, .{ .wrap = .word });
+        } else {
+            const text = self.format("{s}   {d} instructions per frame", .{ self.rom_name, self.speed });
+            _ = status.printSegment(.{ .text = text }, .{ .wrap = .none });
+            _ = status.printSegment(.{ .text = "- and + change the speed   Esc to quit" }, .{ .row_offset = 1, .wrap = .none });
+        }
     }
 
     /// Formats status text into `status_buffer`, cut short if it does not fit.
@@ -181,6 +211,14 @@ const Ui = struct {
         return writer.buffered();
     }
 };
+
+/// The keypad key that `key` stands for, or null if it is not one. The key's
+/// position on a US layout comes first, where the terminal reports it, so
+/// the grid stays in place on other layouts; Shift and Caps Lock change the
+/// character typed but not the key.
+fn keypadKey(key: vaxis.Key) ?u4 {
+    return Keypad.keyAt(key.base_layout_codepoint orelse key.codepoint);
+}
 
 /// Draws the CHIP-8 screen into `win`, two pixels per cell.
 fn drawScreen(win: vaxis.Window, machine: *const Machine) void {

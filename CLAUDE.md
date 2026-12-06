@@ -18,7 +18,7 @@ The open work is in `ROADMAP.md`.
 - libvaxis has no release for Zig 0.17, so `build.zig.zon` pins a commit of its main branch; read its API in the copy the build unpacks to `zig-pkg/vaxis-*/src/`, not from memory, since it changes between commits.
 - The browser build is a separate frontend on the same core: wasm32, a canvas page on GitHub Pages.
 - Behaviour that differs between CHIP-8 interpreters (the quirks) goes behind an explicit setting, never hard-coded to one interpreter.
-- Tests live next to the code in `test` blocks; `src/core/root.zig` references every file so `zig build test` reaches them all.
+- Tests live next to the code in `test` blocks; `zig build test` runs those of the core, whose `src/core/root.zig` references every file, and those of the desktop files that `src/desktop/main.zig` lists in its `test` block.
 - ROMs are third-party files and stay out of git in `roms/`: Timendus' chip8-test-suite (GPL-3.0) in `roms/test-suite/`, games in `roms/games/`. Programs from the CHIP-8 Archive (`JohnEarnest/chip8Archive`) are CC0, so those may ship with the browser demo.
 
 ## Style

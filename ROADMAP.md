@@ -13,7 +13,7 @@ Status: `[ ]` to do · `[~]` in progress · `[x]` done (then swept to the archiv
 - [~] DESKTOP - **Terminal UI** - a libvaxis frontend that runs the emulator inside the terminal, with no window of its own.
   - [x] Screen drawn with half-block characters, two pixels per cell (64x32 pixels in 64x16 cells).
   - [x] 60 Hz frame loop with an adjustable number of instructions per frame.
-  - [ ] Keypad on the 1234/QWER/ASDF/ZXCV keys, held state from key releases (Windows console events, kitty keyboard protocol).
+  - [x] Keypad on the 1234/QWER/ASDF/ZXCV keys, held state from key releases (Windows console events, kitty keyboard protocol).
   - [ ] Buzzer through the terminal bell.
 - [ ] TESTS - **Test ROM suite** - run Timendus' chip8-test-suite headlessly and compare each final screen with a reference image.
 - [ ] TESTS - **CI** - GitHub Actions running `zig build test` and the test ROMs on every push.

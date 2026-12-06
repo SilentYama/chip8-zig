@@ -61,3 +61,9 @@ fn exitWithUsage(program: []const u8) noreturn {
     std.debug.print("usage: {s} [--headless] <rom.ch8>\n", .{program});
     std.process.exit(2);
 }
+
+test {
+    // Zig compiles, and so runs, only the tests of files something references;
+    // this pulls the frontend's tested files into `zig build test`.
+    _ = @import("Keypad.zig");
+}

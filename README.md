@@ -2,7 +2,7 @@
 
 A CHIP-8 emulator written in Zig.
 
-> Work in progress: the emulator runs the whole original instruction set, except 0NNN, which called the COSMAC VIP's own machine code, and shows the screen live in the terminal, but it does not read the keypad yet, so games cannot be played.
+> Work in progress: the emulator runs the whole original instruction set, except 0NNN, which called the COSMAC VIP's own machine code, and games can be played in the terminal, but there is no sound yet.
 
 CHIP-8 is a small virtual machine from the 1970s, made so that games could be written once and run on the hobby computers of the time, starting with the COSMAC VIP.
 It has 4 KiB of memory, 16 registers, a 64x32 monochrome screen and a 16-key hexadecimal keypad, which makes it the usual first step into emulation.
@@ -15,13 +15,26 @@ Zig still changes between releases, so other versions may not build this code.
 ```sh
 zig build                          # builds zig-out/bin/chip8
 zig build run -- path/to/rom.ch8   # builds and runs a ROM
-zig build test                     # runs the unit tests of the core
+zig build test                     # runs the unit tests
 ```
 
 ## Running
 
 `chip8 path/to/rom.ch8` runs the ROM inside the terminal, with no window of its own: the screen needs 66x20 cells, and a terminal with true colour.
 `-` and `+` change the speed in instructions per frame, and `Esc` quits.
+
+The 16 keys of the CHIP-8 keypad sit on the left block of the keyboard, in the same grid:
+
+```
+keypad      keyboard
+1 2 3 C     1 2 3 4
+4 5 6 D     Q W E R
+7 8 9 E     A S D F
+A 0 B F     Z X C V
+```
+
+Many games check whether a key is held, so the terminal should report key releases: Windows Terminal does, and so does a terminal with the kitty keyboard protocol, such as kitty, foot or Ghostty.
+In other terminals, the VS Code terminal panel among them, a key counts as released shortly after its last press, and holding it down relies on the key repeat.
 
 `chip8 --headless path/to/rom.ch8` runs the ROM for a fixed number of instructions without the terminal UI, then prints the final screen as text.
 

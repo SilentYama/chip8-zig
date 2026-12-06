@@ -53,12 +53,14 @@ pub fn build(b: *std.Build) void {
     const run_step = b.step("run", "Run the desktop frontend (pass the ROM path after --)");
     run_step.dependOn(&run_cmd.step);
 
-    // `zig build test`: compile the core with its `test` blocks into a test
-    // executable and run it. Only the core has tests; the frontend is thin
-    // enough to be checked by running it.
+    // `zig build test`: compile the `test` blocks of each module into a test
+    // executable and run it. The desktop frontend has tests only for its
+    // logic, such as the keypad; drawing is checked by running it.
     const core_tests = b.addTest(.{ .root_module = core });
-    const test_step = b.step("test", "Run the unit tests of the emulation core");
+    const desktop_tests = b.addTest(.{ .root_module = exe.root_module });
+    const test_step = b.step("test", "Run the unit tests of the core and the desktop frontend");
     test_step.dependOn(&b.addRunArtifact(core_tests).step);
+    test_step.dependOn(&b.addRunArtifact(desktop_tests).step);
 
     // `zig build check`: type-check everything without producing a binary.
     // ZLS, the Zig language server, finds a step with this name and runs it on
@@ -68,8 +70,10 @@ pub fn build(b: *std.Build) void {
     // `-fno-emit-bin` and stops after analysis, skipping the slow LLVM code
     // generation.
     const exe_check = b.addExecutable(.{ .name = "chip8", .root_module = exe.root_module });
-    const tests_check = b.addTest(.{ .root_module = core });
+    const core_tests_check = b.addTest(.{ .root_module = core });
+    const desktop_tests_check = b.addTest(.{ .root_module = exe.root_module });
     const check_step = b.step("check", "Check that the code compiles, without building it");
     check_step.dependOn(&exe_check.step);
-    check_step.dependOn(&tests_check.step);
+    check_step.dependOn(&core_tests_check.step);
+    check_step.dependOn(&desktop_tests_check.step);
 }

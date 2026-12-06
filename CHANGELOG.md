@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-06
+
+### Added
+
+- **Keypad** - the CHIP-8 keys sit on 1234/QWER/ASDF/ZXCV and stay held until released, so games can be played.
+
+### Changed
+
+- **Status line** - the speed and the controls now sit on separate lines, so neither breaks in the middle.
+
 ## [0.3.0] - 2026-12-06
 
 ROMs now run live in the terminal.
