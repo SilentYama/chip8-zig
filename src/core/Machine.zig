@@ -45,6 +45,15 @@ comptime {
 pub const StepError = error{
     /// A valid instruction that this emulator does not execute yet.
     UnimplementedOpcode,
+    /// A word that is not a CHIP-8 instruction, such as 5XY1.
+    InvalidOpcode,
+    /// 0NNN: a call into a routine written in the machine code of the COSMAC
+    /// VIP's own processor, which only the original hardware could run.
+    MachineCodeCall,
+    /// 2NNN with `stack_depth` calls already nested: no room for the return address.
+    StackOverflow,
+    /// 00EE with no subroutine call to return from.
+    StackUnderflow,
 };
 
 pub const LoadError = error{
@@ -155,26 +164,35 @@ pub fn setKey(self: *Machine, key: u4, pressed: bool) void {
 /// Executes one decoded instruction. By now `pc` already points past it,
 /// which is the address jumps, calls and skips work from.
 fn execute(self: *Machine, instruction: Instruction) StepError!void {
+    // SAFETY: a failing instruction must return its error before changing any state; `step` restores only `pc`.
+    // That is what keeps the promise of `StepError`, that a failed step
+    // leaves the machine as it was.
+
     // TODO: implement the remaining instruction groups; their arms below still report the instruction as unimplemented.
     switch (instruction.group) {
         // The 0 group is told apart by the whole word, not by its first nibble alone.
         0x0 => switch (instruction.raw()) {
             // 00E0 clears the screen.
             0x00E0 => self.display = @splat(false),
-            // 00EE returns from a subroutine; any other 0NNN is a call into
-            // COSMAC VIP machine code, which an emulator cannot run.
-            else => return error.UnimplementedOpcode,
+            // 00EE returns from a subroutine.
+            0x00EE => try self.returnFromSubroutine(),
+            // Any other 0NNN calls COSMAC VIP machine code.
+            else => return error.MachineCodeCall,
         },
         // 1NNN jumps to NNN.
         0x1 => self.pc = instruction.nnn(),
         // 2NNN calls the subroutine at NNN.
-        0x2 => return error.UnimplementedOpcode,
+        0x2 => try self.call(instruction.nnn()),
         // 3XNN skips the next instruction if VX == NN.
-        0x3 => return error.UnimplementedOpcode,
+        0x3 => self.skipIf(self.v[instruction.x] == instruction.nn()),
         // 4XNN skips the next instruction if VX != NN.
-        0x4 => return error.UnimplementedOpcode,
-        // 5XY0 skips the next instruction if VX == VY.
-        0x5 => return error.UnimplementedOpcode,
+        0x4 => self.skipIf(self.v[instruction.x] != instruction.nn()),
+        // 5XY0 skips the next instruction if VX == VY. The last nibble must
+        // be 0: 5XY1-5XYF are not CHIP-8 instructions.
+        0x5 => {
+            if (instruction.n != 0) return error.InvalidOpcode;
+            self.skipIf(self.v[instruction.x] == self.v[instruction.y]);
+        },
         // 6XNN sets VX = NN.
         0x6 => self.v[instruction.x] = instruction.nn(),
         // 7XNN adds NN to VX, leaving the carry flag VF alone: a sum past 255
@@ -182,12 +200,18 @@ fn execute(self: *Machine, instruction: Instruction) StepError!void {
         0x7 => self.v[instruction.x] +%= instruction.nn(),
         // 8XY0-8XYE: arithmetic and logic between VX and VY, chosen by N.
         0x8 => return error.UnimplementedOpcode,
-        // 9XY0 skips the next instruction if VX != VY.
-        0x9 => return error.UnimplementedOpcode,
+        // 9XY0 skips the next instruction if VX != VY. As with 5XY0, the
+        // last nibble must be 0.
+        0x9 => {
+            if (instruction.n != 0) return error.InvalidOpcode;
+            self.skipIf(self.v[instruction.x] != self.v[instruction.y]);
+        },
         // ANNN sets I = NNN.
         0xA => self.i = instruction.nnn(),
-        // BNNN jumps to NNN + V0.
-        0xB => return error.UnimplementedOpcode,
+        // TODO: put the SUPER-CHIP reading of BNNN behind a quirk setting: BXNN, a jump to XNN + VX.
+        // BNNN jumps to NNN + V0, the COSMAC VIP reading. The sum can pass
+        // the end of memory, and wraps to 12 bits like `pc` does.
+        0xB => self.pc = @truncate(@as(u16, instruction.nnn()) + self.v[0]),
         // CXNN sets VX to a random byte masked with NN.
         0xC => return error.UnimplementedOpcode,
         // DXYN draws the N-row sprite at I to (VX, VY); VF = 1 if a lit pixel was erased.
@@ -197,6 +221,30 @@ fn execute(self: *Machine, instruction: Instruction) StepError!void {
         // FX07-FX65: timers, waiting for a key, I arithmetic, font, BCD, register dump and load.
         0xF => return error.UnimplementedOpcode,
     }
+}
+
+/// 2NNN: pushes the return address on the stack, then jumps to `address`.
+/// The return address is the instruction after the call, which is where `pc`
+/// already points.
+fn call(self: *Machine, address: u12) StepError!void {
+    if (self.sp == stack_depth) return error.StackOverflow;
+    self.stack[self.sp] = self.pc;
+    self.sp += 1;
+    self.pc = address;
+}
+
+/// 00EE: pops the return address pushed by the latest 2NNN and jumps to it.
+fn returnFromSubroutine(self: *Machine) StepError!void {
+    if (self.sp == 0) return error.StackUnderflow;
+    self.sp -= 1;
+    self.pc = self.stack[self.sp];
+}
+
+/// Skips the next instruction when `condition` holds, for 3XNN, 4XNN, 5XY0
+/// and 9XY0. Every CHIP-8 instruction is two bytes long, so skipping one
+/// means moving `pc` two bytes further.
+fn skipIf(self: *Machine, condition: bool) void {
+    if (condition) self.pc +%= 2;
 }
 
 /// DXYN: draws the sprite of N rows stored at I, with its top left corner at
@@ -381,4 +429,88 @@ test "DXYN wraps the starting position but clips the sprite at the edges" {
     // nothing comes back on the left side or on the top row.
     for (60..display_width) |x| try testing.expect(machine.pixel(x, 31));
     try testing.expectEqual(@as(usize, 4), std.mem.countScalar(bool, &machine.display, true));
+}
+
+test "2NNN calls a subroutine and 00EE returns to the instruction after the call" {
+    var machine = try testRun(&.{
+        0x22, 0x06, // 0x200: call the subroutine at 0x206
+        0x6A, 0x01, // 0x202: VA = 1, where the subroutine returns to
+        0x12, 0x04, // 0x204: jump to itself
+        0x6B, 0x02, // 0x206: the subroutine: VB = 2
+        0x00, 0xEE, // 0x208: return
+    }, 1);
+    try testing.expectEqual(@as(u12, 0x206), machine.pc);
+    try testing.expectEqual(@as(u8, 1), machine.sp);
+    try testing.expectEqual(@as(u12, 0x202), machine.stack[0]);
+
+    for (0..3) |_| try machine.step();
+    try testing.expectEqual(@as(u8, 2), machine.v[0xB]);
+    try testing.expectEqual(@as(u8, 1), machine.v[0xA]);
+    try testing.expectEqual(@as(u8, 0), machine.sp);
+    try testing.expectEqual(@as(u12, 0x204), machine.pc);
+}
+
+test "2NNN fails with the stack full and leaves the machine as it was" {
+    // A subroutine that calls itself nests one call deeper at every step.
+    var machine = try testRun(&.{ 0x22, 0x00 }, stack_depth);
+    try testing.expectError(error.StackOverflow, machine.step());
+    try testing.expectEqual(@as(u8, stack_depth), machine.sp);
+    try testing.expectEqual(@as(u12, program_start), machine.pc);
+}
+
+test "00EE fails with no subroutine to return from" {
+    var machine: Machine = .init(0);
+    try machine.loadRom(&.{ 0x00, 0xEE });
+    try testing.expectError(error.StackUnderflow, machine.step());
+    try testing.expectEqual(@as(u12, program_start), machine.pc);
+}
+
+test "0NNN reports a call into machine code" {
+    var machine: Machine = .init(0);
+    try machine.loadRom(&.{ 0x02, 0x34 });
+    try testing.expectError(error.MachineCodeCall, machine.step());
+}
+
+/// Where `pc` ends up after running every instruction of `program`, for the
+/// skip and jump tests below.
+fn pcAfter(program: []const u8) !u12 {
+    const machine = try testRun(program, program.len / 2);
+    return machine.pc;
+}
+
+// In the skip tests, a program of N instructions ends with `pc` on
+// 0x200 + 2N, or 2 bytes further when its last instruction skipped.
+
+test "3XNN skips the next instruction only if VX == NN" {
+    try testing.expectEqual(@as(u12, 0x206), try pcAfter(&.{ 0x6A, 0x05, 0x3A, 0x05 }));
+    try testing.expectEqual(@as(u12, 0x204), try pcAfter(&.{ 0x6A, 0x05, 0x3A, 0x06 }));
+}
+
+test "4XNN skips the next instruction only if VX != NN" {
+    try testing.expectEqual(@as(u12, 0x204), try pcAfter(&.{ 0x6A, 0x05, 0x4A, 0x05 }));
+    try testing.expectEqual(@as(u12, 0x206), try pcAfter(&.{ 0x6A, 0x05, 0x4A, 0x06 }));
+}
+
+test "5XY0 skips the next instruction only if VX == VY" {
+    try testing.expectEqual(@as(u12, 0x208), try pcAfter(&.{ 0x6A, 0x05, 0x6B, 0x05, 0x5A, 0xB0 }));
+    try testing.expectEqual(@as(u12, 0x206), try pcAfter(&.{ 0x6A, 0x05, 0x6B, 0x06, 0x5A, 0xB0 }));
+}
+
+test "9XY0 skips the next instruction only if VX != VY" {
+    try testing.expectEqual(@as(u12, 0x206), try pcAfter(&.{ 0x6A, 0x05, 0x6B, 0x05, 0x9A, 0xB0 }));
+    try testing.expectEqual(@as(u12, 0x208), try pcAfter(&.{ 0x6A, 0x05, 0x6B, 0x06, 0x9A, 0xB0 }));
+}
+
+test "5XYN and 9XYN with N other than 0 are not instructions" {
+    var machine: Machine = .init(0);
+    try machine.loadRom(&.{ 0x5A, 0xB1, 0x9A, 0xB1 });
+    try testing.expectError(error.InvalidOpcode, machine.step());
+    machine.pc += 2;
+    try testing.expectError(error.InvalidOpcode, machine.step());
+}
+
+test "BNNN jumps to NNN + V0, wrapping at the end of memory" {
+    try testing.expectEqual(@as(u12, 0x305), try pcAfter(&.{ 0x60, 0x05, 0xB3, 0x00 }));
+    // 0xFFF + 0xFF = 0x10FE, which wraps to 0x0FE.
+    try testing.expectEqual(@as(u12, 0x0FE), try pcAfter(&.{ 0x60, 0xFF, 0xBF, 0xFF }));
 }

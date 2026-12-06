@@ -49,11 +49,18 @@ pub fn main(init: std.process.Init) !void {
     var steps: usize = 0;
     while (steps < max_steps) : (steps += 1) {
         if (steps % steps_per_tick == 0) machine.tickTimers();
-        machine.step() catch |err| switch (err) {
-            error.UnimplementedOpcode => {
-                std.debug.print("stopped at 0x{X:0>3}: opcode {X:0>4} is not implemented yet\n", .{ machine.pc, machine.fetch().raw() });
-                break;
-            },
+        machine.step() catch |err| {
+            // A failed step leaves `pc` on the failing instruction, so the
+            // address and the opcode printed are the ones that failed.
+            const reason = switch (err) {
+                error.UnimplementedOpcode => "is not implemented yet",
+                error.InvalidOpcode => "is not a CHIP-8 instruction",
+                error.MachineCodeCall => "calls COSMAC VIP machine code, which an emulator cannot run",
+                error.StackOverflow => "calls a subroutine, but the stack is full",
+                error.StackUnderflow => "returns from a subroutine, but none was called",
+            };
+            std.debug.print("stopped at 0x{X:0>3}: opcode {X:0>4} {s}\n", .{ machine.pc, machine.fetch().raw(), reason });
+            break;
         };
     }
     std.debug.print("ran {d} instructions\n", .{steps});

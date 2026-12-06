@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-06
+
+### Added
+
+- **Jumps and subroutines** - the emulator runs 2NNN, 00EE, 3XNN, 4XNN, 5XY0, 9XY0 and BNNN.
+
+### Changed
+
+- **Stop messages** - the runner says why a program stopped: an unimplemented or invalid instruction, a full or empty stack, or a call into COSMAC VIP machine code.
+
 ## [0.2.0] - 2026-12-06
 
 ### Added

@@ -2,7 +2,7 @@
 
 A CHIP-8 emulator written in Zig.
 
-> Work in progress: the emulator runs only its first six instructions so far, enough to draw the IBM logo test ROM.
+> Work in progress: the emulator runs 13 of the 35 original instructions so far, enough for the IBM logo test ROM but not yet for games.
 
 CHIP-8 is a small virtual machine from the 1970s, made so that games could be written once and run on the hobby computers of the time, starting with the COSMAC VIP.
 It has 4 KiB of memory, 16 registers, a 64x32 monochrome screen and a 16-key hexadecimal keypad, which makes it the usual first step into emulation.
