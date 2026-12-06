@@ -1,0 +1,6 @@
+{
+  // The "Debug test" link the Zig extension shows above each `test` block uses
+  // this debugger. The extension defaults to LLDB; the Visual Studio debugger
+  // from the C/C++ extension reads the PDB files Zig produces on Windows.
+  "zig.debugAdapter": "cppvsdbg"
+}

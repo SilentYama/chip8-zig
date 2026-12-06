@@ -1,0 +1,5 @@
+# Text files are stored with LF line endings on every platform.
+* text=auto eol=lf
+
+# CHIP-8 ROMs are raw machine code.
+*.ch8 binary

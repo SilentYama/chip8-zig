@@ -1,0 +1,24 @@
+{
+  // Build tasks for VS Code. Ctrl+Shift+B runs the default one, `zig build`.
+  // The `$zig` problem matcher comes from the Zig extension and turns compiler
+  // errors into entries of the Problems panel.
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "zig build",
+      "type": "process",
+      "command": "zig",
+      "args": ["build"],
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": ["$zig"]
+    },
+    {
+      "label": "zig build test",
+      "type": "process",
+      "command": "zig",
+      "args": ["build", "test"],
+      "group": { "kind": "test", "isDefault": true },
+      "problemMatcher": ["$zig"]
+    }
+  ]
+}

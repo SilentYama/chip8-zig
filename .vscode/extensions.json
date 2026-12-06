@@ -1,0 +1,5 @@
+{
+  // Extensions VS Code suggests when this folder is opened: Zig language
+  // support, and the C/C++ extension for its Windows debugger.
+  "recommendations": ["ziglang.vscode-zig", "ms-vscode.cpptools"]
+}

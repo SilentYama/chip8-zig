@@ -1,0 +1,7 @@
+# Zig build cache and output
+.zig-cache/
+zig-out/
+
+# Machine-specific notes, never committed
+.private/
+CLAUDE.local.md

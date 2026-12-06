@@ -1,0 +1,44 @@
+//! The built-in hexadecimal font: one 4x5-pixel glyph for each digit 0-F.
+//!
+//! Programs draw these glyphs to show numbers: FX29 points I at the glyph of
+//! the digit in VX, then DXY5 draws it. Each byte is one row of a glyph, and
+//! only its high 4 bits are pixels (bit 7 is the leftmost pixel).
+
+/// Where `Machine.init` stores the font. Any address below the program area
+/// works; 0x050 is the one most emulators and test ROMs assume.
+pub const address = 0x050;
+
+/// Rows per glyph, which is also the distance in bytes between two glyphs.
+pub const glyph_height = 5;
+
+/// The 16 glyphs, in order from 0 to F.
+pub const data = [16 * glyph_height]u8{
+    0xF0, 0x90, 0x90, 0x90, 0xF0, // 0
+    0x20, 0x60, 0x20, 0x20, 0x70, // 1
+    0xF0, 0x10, 0xF0, 0x80, 0xF0, // 2
+    0xF0, 0x10, 0xF0, 0x10, 0xF0, // 3
+    0x90, 0x90, 0xF0, 0x10, 0x10, // 4
+    0xF0, 0x80, 0xF0, 0x10, 0xF0, // 5
+    0xF0, 0x80, 0xF0, 0x90, 0xF0, // 6
+    0xF0, 0x10, 0x20, 0x40, 0x40, // 7
+    0xF0, 0x90, 0xF0, 0x90, 0xF0, // 8
+    0xF0, 0x90, 0xF0, 0x10, 0xF0, // 9
+    0xF0, 0x90, 0xF0, 0x90, 0x90, // A
+    0xE0, 0x90, 0xE0, 0x90, 0xE0, // B
+    0xF0, 0x80, 0x80, 0x80, 0xF0, // C
+    0xE0, 0x90, 0x90, 0x90, 0xE0, // D
+    0xF0, 0x80, 0xF0, 0x80, 0xF0, // E
+    0xF0, 0x80, 0xF0, 0x80, 0x80, // F
+};
+
+/// Address of the glyph for `digit`, the value FX29 loads into I.
+pub fn glyphAddress(digit: u4) u16 {
+    return address + @as(u16, digit) * glyph_height;
+}
+
+test glyphAddress {
+    const std = @import("std");
+    try std.testing.expectEqual(@as(u16, 0x050), glyphAddress(0x0));
+    try std.testing.expectEqual(@as(u16, 0x05A), glyphAddress(0x2));
+    try std.testing.expectEqual(@as(u16, 0x09B), glyphAddress(0xF));
+}

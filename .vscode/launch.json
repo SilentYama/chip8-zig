@@ -1,0 +1,28 @@
+{
+  // Debugging with F5. On Windows, Zig writes its debug information as a PDB
+  // file next to the executable, the format the Visual Studio debugger reads,
+  // so the C/C++ extension's `cppvsdbg` debugger works on Zig code as it does
+  // on C++: breakpoints, stepping, locals and watches.
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Debug chip8 (Windows)",
+      "type": "cppvsdbg",
+      "request": "launch",
+      "program": "${workspaceFolder}/zig-out/bin/chip8.exe",
+      "args": ["${input:romPath}"],
+      "cwd": "${workspaceFolder}",
+      // Rebuild first, so the debugger never runs a stale executable.
+      "preLaunchTask": "zig build",
+      // The runner prints the screen as text, so show it in the terminal panel.
+      "console": "integratedTerminal"
+    }
+  ],
+  "inputs": [
+    {
+      "id": "romPath",
+      "type": "promptString",
+      "description": "Path of the ROM to run, relative to the project folder"
+    }
+  ]
+}
