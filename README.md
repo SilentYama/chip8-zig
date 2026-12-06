@@ -15,7 +15,7 @@ Zig still changes between releases, so other versions may not build this code.
 ```sh
 zig build                          # builds zig-out/bin/chip8
 zig build run -- path/to/rom.ch8   # builds and runs a ROM
-zig build test                     # runs the unit tests
+zig build test                     # runs the unit tests and the test ROM suite
 ```
 
 ## Running
@@ -40,10 +40,21 @@ The CHIP-8 buzzer rings the terminal bell once at the start of each sound, since
 
 `chip8 --headless path/to/rom.ch8` runs the ROM for a fixed number of instructions without the terminal UI, then prints the final screen as text.
 
+## Testing
+
+`zig build test` also runs the ROMs of [Timendus' CHIP-8 test suite](https://github.com/Timendus/chip8-test-suite) and compares the screen each one ends on with a reference in `tests/screens/`.
+The ROMs are not part of this repository: copy the `.ch8` files from the suite's `bin/` folder into `roms/test-suite/`, or the ROM tests are skipped.
+
+The suite runs ROMs 1 to 5: the CHIP-8 and IBM logos, Corax+, the flags test and the quirks test on the CHIP-8 platform.
+The keypad and beep tests need a person at the keyboard, and the scrolling test needs SUPER-CHIP.
+
+After a change that should alter a final screen, `zig build test -Dupdate-screens` rewrites the references from the current screens; check them with `git diff` before committing.
+
 ## Layout
 
 - `src/core/` - the emulation core, with no dependency on a window, audio or the operating system, so the same code can back every frontend.
 - `src/desktop/` - the desktop frontend.
+- `tests/` - the test ROM suite and its reference screens.
 
 ## References
 

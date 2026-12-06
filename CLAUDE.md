@@ -7,7 +7,7 @@ The open work is in `ROADMAP.md`.
 
 - Zig 0.17.1, pinned in `build.zig.zon` (`minimum_zig_version`) and in `README.md`: bump both together.
 - Zig breaks its standard library and build APIs between releases, so check an API in the installed std (`zig env` prints `std_dir`) before writing it from memory.
-- `zig build`, `zig build run -- <rom>`, `zig build test`; `zig fmt --check src build.zig build.zig.zon` must pass.
+- `zig build`, `zig build run -- <rom>`, `zig build test`; `zig fmt --check src tests build.zig build.zig.zon` must pass.
 - `zig build check` only type-checks, without emitting a binary; ZLS runs it on every save to show compiler errors in the editor, so keep every compiled artifact under it.
 - `.vscode/` holds the build tasks, an F5 debug configuration and the test debugger setting; on Windows the Visual Studio debugger (`cppvsdbg`) reads the PDB files Zig emits.
 
@@ -19,6 +19,7 @@ The open work is in `ROADMAP.md`.
 - The browser build is a separate frontend on the same core: wasm32, a canvas page on GitHub Pages.
 - Behaviour that differs between CHIP-8 interpreters (the quirks) goes behind an explicit setting, never hard-coded to one interpreter.
 - Tests live next to the code in `test` blocks; `zig build test` runs those of the core, whose `src/core/root.zig` references every file, and those of the desktop files that `src/desktop/main.zig` lists in its `test` block.
+- `zig build test` also runs the test ROM suite (`tests/rom_suite.zig`): Timendus' ROMs 1-5 on the core, each final screen compared with a text reference in `tests/screens/`, skipped when `roms/test-suite/` is missing. `-Dupdate-screens` rewrites the references; a new reference is only right once its screen has been checked by eye.
 - ROMs are third-party files and stay out of git in `roms/`: Timendus' chip8-test-suite (GPL-3.0) in `roms/test-suite/`, games in `roms/games/`. Programs from the CHIP-8 Archive (`JohnEarnest/chip8Archive`) are CC0, so those may ship with the browser demo.
 
 ## Style

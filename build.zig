@@ -2,7 +2,7 @@
 //!
 //! `zig build` compiles the desktop frontend into `zig-out/bin`,
 //! `zig build run -- <rom>` builds and runs it on a ROM,
-//! `zig build test` runs the unit tests of the emulation core.
+//! `zig build test` runs the unit tests and the test ROM suite.
 
 const std = @import("std");
 
@@ -58,9 +58,36 @@ pub fn build(b: *std.Build) void {
     // logic, such as the keypad; drawing is checked by running it.
     const core_tests = b.addTest(.{ .root_module = core });
     const desktop_tests = b.addTest(.{ .root_module = exe.root_module });
-    const test_step = b.step("test", "Run the unit tests of the core and the desktop frontend");
+    const test_step = b.step("test", "Run the unit tests and the test ROM suite");
     test_step.dependOn(&b.addRunArtifact(core_tests).step);
     test_step.dependOn(&b.addRunArtifact(desktop_tests).step);
+
+    // The test ROM suite runs Timendus' test ROMs on the core and compares
+    // each final screen with a reference in `tests/screens/`.
+    // `-Dupdate-screens` writes the screens into the references instead.
+    const rom_suite_options = b.addOptions();
+    rom_suite_options.addOption(bool, "update_screens", b.option(
+        bool,
+        "update-screens",
+        "Write the test ROMs' final screens into tests/screens instead of comparing them",
+    ) orelse false);
+    const rom_suite = b.createModule(.{
+        .root_source_file = b.path("tests/rom_suite.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "chip8", .module = core },
+            .{ .name = "options", .module = rom_suite_options.createModule() },
+        },
+    });
+    const rom_suite_tests = b.addTest(.{ .root_module = rom_suite });
+    const run_rom_suite = b.addRunArtifact(rom_suite_tests);
+    // The tests read the ROMs and references by paths from the project root.
+    // Neither is a declared input of this step, so it must run every time
+    // rather than be skipped as cached when the test binary is unchanged.
+    run_rom_suite.setCwd(b.path("."));
+    run_rom_suite.has_side_effects = true;
+    test_step.dependOn(&run_rom_suite.step);
 
     // `zig build check`: type-check everything without producing a binary.
     // ZLS, the Zig language server, finds a step with this name and runs it on
@@ -72,8 +99,10 @@ pub fn build(b: *std.Build) void {
     const exe_check = b.addExecutable(.{ .name = "chip8", .root_module = exe.root_module });
     const core_tests_check = b.addTest(.{ .root_module = core });
     const desktop_tests_check = b.addTest(.{ .root_module = exe.root_module });
+    const rom_suite_check = b.addTest(.{ .root_module = rom_suite });
     const check_step = b.step("check", "Check that the code compiles, without building it");
     check_step.dependOn(&exe_check.step);
     check_step.dependOn(&core_tests_check.step);
     check_step.dependOn(&desktop_tests_check.step);
+    check_step.dependOn(&rom_suite_check.step);
 }
