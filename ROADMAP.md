@@ -10,9 +10,15 @@ Status: `[ ]` to do · `[~]` in progress · `[x]` done (then swept to the archiv
 
 ## To do  (top = next)
 
-- [ ] TESTS - **CI** - GitHub Actions running `zig build test` and the test ROMs on every push.
+- [ ] WEB - **Browser build** - wasm32 core with a canvas page, working locally before anything is published.
+  - [ ] Core built for wasm32, with exports for loading a ROM, running a frame, the keys and the screen.
+  - [ ] Canvas page with the keypad on the keyboard and a 60 Hz loop, served from a local static server.
+  - [ ] CC0 games from the CHIP-8 Archive to pick from, and a ROM loaded from disk.
+- [ ] REPO - **Publication** - the repository goes public once the browser demo works locally.
+  - [ ] Public GitHub repository, after a check of the history for anything not meant to be public.
+  - [ ] CI: GitHub Actions running `zig build test` with the test ROMs on every push.
+  - [ ] Browser demo deployed to GitHub Pages.
 - [ ] CORE - **Quirks** - per-interpreter behaviour behind a setting, with profiles for the COSMAC VIP, SUPER-CHIP and modern CHIP-8.
-- [ ] WEB - **Browser build** - wasm32 core with a canvas page on GitHub Pages, shipping CC0 games from the CHIP-8 Archive and loading ROMs from disk.
 - [ ] TOOLS - **Debugger panels** - registers, stack, memory and disassembly next to the screen in the terminal UI, with pause and single step.
 - [ ] REPO - **README and repo page** - GIF at the top, link to the live demo, GitHub topics.
 - [ ] CORE - **SUPER-CHIP and XO-CHIP** - the 128x64 mode, scrolling and the XO-CHIP extensions.
