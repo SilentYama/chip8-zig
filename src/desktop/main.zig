@@ -53,7 +53,6 @@ pub fn main(init: std.process.Init) !void {
             // A failed step leaves `pc` on the failing instruction, so the
             // address and the opcode printed are the ones that failed.
             const reason = switch (err) {
-                error.UnimplementedOpcode => "is not implemented yet",
                 error.InvalidOpcode => "is not a CHIP-8 instruction",
                 error.MachineCodeCall => "calls COSMAC VIP machine code, which an emulator cannot run",
                 error.StackOverflow => "calls a subroutine, but the stack is full",

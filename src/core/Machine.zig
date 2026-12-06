@@ -43,8 +43,6 @@ comptime {
 /// What `step` can fail with. When it fails, the machine is left as it was
 /// before the instruction, so a frontend can show where execution stopped.
 pub const StepError = error{
-    /// A valid instruction that this emulator does not execute yet.
-    UnimplementedOpcode,
     /// A word that is not a CHIP-8 instruction, such as 5XY1.
     InvalidOpcode,
     /// 0NNN: a call into a routine written in the machine code of the COSMAC
@@ -86,6 +84,9 @@ sound_timer: u8,
 display: [display_width * display_height]bool,
 /// The hexadecimal keypad, indexed by key 0x0-0xF (true while held down).
 keys: [16]bool,
+/// The key that FX0A has seen pressed and now waits to see released, or
+/// null when no FX0A is waiting on a key.
+pending_key: ?u4,
 /// Random source for CXNN. The frontend picks the seed, so a test can replay
 /// a run exactly.
 prng: std.Random.DefaultPrng,
@@ -104,6 +105,7 @@ pub fn init(seed: u64) Machine {
         .sound_timer = 0,
         .display = @splat(false),
         .keys = @splat(false),
+        .pending_key = null,
         .prng = .init(seed),
     };
     @memcpy(machine.memory[font.address..][0..font.data.len], &font.data);
@@ -168,7 +170,6 @@ fn execute(self: *Machine, instruction: Instruction) StepError!void {
     // That is what keeps the promise of `StepError`, that a failed step
     // leaves the machine as it was.
 
-    // TODO: implement the remaining instruction groups; their arms below still report the instruction as unimplemented.
     switch (instruction.group) {
         // The 0 group is told apart by the whole word, not by its first nibble alone.
         0x0 => switch (instruction.raw()) {
@@ -213,13 +214,22 @@ fn execute(self: *Machine, instruction: Instruction) StepError!void {
         // the end of memory, and wraps to 12 bits like `pc` does.
         0xB => self.pc = @truncate(@as(u16, instruction.nnn()) + self.v[0]),
         // CXNN sets VX to a random byte masked with NN.
-        0xC => return error.UnimplementedOpcode,
+        0xC => self.v[instruction.x] = self.prng.random().int(u8) & instruction.nn(),
         // DXYN draws the N-row sprite at I to (VX, VY); VF = 1 if a lit pixel was erased.
         0xD => self.draw(instruction),
         // EX9E / EXA1 skip the next instruction if the key in VX is / is not held.
-        0xE => return error.UnimplementedOpcode,
+        0xE => {
+            // Only the low nibble of VX names a key, so no value of VX can
+            // index past the keypad.
+            const held = self.keys[@as(u4, @truncate(self.v[instruction.x]))];
+            switch (instruction.nn()) {
+                0x9E => self.skipIf(held),
+                0xA1 => self.skipIf(!held),
+                else => return error.InvalidOpcode,
+            }
+        },
         // FX07-FX65: timers, waiting for a key, I arithmetic, font, BCD, register dump and load.
-        0xF => return error.UnimplementedOpcode,
+        0xF => try self.miscellaneous(instruction),
     }
 }
 
@@ -289,6 +299,75 @@ fn setWithFlag(self: *Machine, x: u4, result: u8, flag: u1) void {
     self.v[0xF] = flag;
 }
 
+/// FXNN: the instructions that pair VX with a timer, the keypad, I or
+/// memory. NN picks the operation.
+fn miscellaneous(self: *Machine, instruction: Instruction) StepError!void {
+    const x = instruction.x;
+    switch (instruction.nn()) {
+        // FX07 sets VX to the delay timer.
+        0x07 => self.v[x] = self.delay_timer,
+        // FX0A waits for a key and puts it in VX.
+        0x0A => self.waitForKey(x),
+        // FX15 sets the delay timer to VX.
+        0x15 => self.delay_timer = self.v[x],
+        // FX18 sets the sound timer to VX: the buzzer sounds for VX/60 seconds.
+        0x18 => self.sound_timer = self.v[x],
+        // FX1E adds VX to I and leaves VF alone. I is 16 bits wide, so the
+        // sum wraps at 16 bits, not at the end of memory.
+        0x1E => self.i +%= self.v[x],
+        // FX29 points I at the font glyph for the digit in the low nibble of VX.
+        0x29 => self.i = font.glyphAddress(@truncate(self.v[x])),
+        // FX33 writes VX in decimal to I, I+1 and I+2: hundreds, tens, ones.
+        0x33 => {
+            const value = self.v[x];
+            self.byteAtI(0).* = value / 100;
+            self.byteAtI(1).* = value / 10 % 10;
+            self.byteAtI(2).* = value % 10;
+        },
+        // TODO: put the I increment behind a quirk setting; SUPER-CHIP leaves I unchanged in FX55 and FX65.
+        // FX55 stores V0 through VX in memory from I, and FX65 loads them
+        // back. On the COSMAC VIP both leave I just past the last byte they
+        // touched, at I + X + 1.
+        0x55 => {
+            for (0..@as(usize, x) + 1) |r| self.byteAtI(r).* = self.v[r];
+            self.i +%= @as(u16, x) + 1;
+        },
+        0x65 => {
+            for (0..@as(usize, x) + 1) |r| self.v[r] = self.byteAtI(r).*;
+            self.i +%= @as(u16, x) + 1;
+        },
+        else => return error.InvalidOpcode,
+    }
+}
+
+/// FX0A: waits until a key is pressed and then released, and puts that key
+/// in VX.
+///
+/// The machine never blocks, so while it waits the instruction moves `pc`
+/// back onto itself and runs again at the next step; the timers keep counting
+/// down in the meantime. The wait ends on the release, as on the COSMAC VIP,
+/// so one long press cannot satisfy two FX0A in a row.
+fn waitForKey(self: *Machine, x: u4) void {
+    if (self.pending_key) |key| {
+        if (!self.keys[key]) {
+            self.v[x] = key;
+            self.pending_key = null;
+            return;
+        }
+    } else if (std.mem.findScalar(bool, &self.keys, true)) |key| {
+        // With several keys held, the lowest one counts.
+        self.pending_key = @intCast(key);
+    }
+    self.pc -%= 2;
+}
+
+/// The memory byte `offset` bytes past I. The address wraps at the end of
+/// memory, like `fetch`, since I may hold any 16-bit value.
+fn byteAtI(self: *Machine, offset: usize) *u8 {
+    const address: u12 = @truncate(self.i + offset);
+    return &self.memory[address];
+}
+
 /// Skips the next instruction when `condition` holds, for 3XNN, 4XNN, 5XY0
 /// and 9XY0. Every CHIP-8 instruction is two bytes long, so skipping one
 /// means moving `pc` two bytes further.
@@ -319,9 +398,7 @@ fn draw(self: *Machine, instruction: Instruction) void {
         const y = top + row;
         if (y >= display_height) break;
 
-        // The address wraps at the end of memory, like `fetch`.
-        const address: u12 = @truncate(self.i + row);
-        const sprite_row = self.memory[address];
+        const sprite_row = self.byteAtI(row).*;
 
         for (0..8) |column| {
             const x = left + column;
@@ -372,9 +449,9 @@ test "fetch reads two bytes big-endian and wraps at the end of memory" {
 
 test "a failed step leaves pc on the failing instruction" {
     var machine: Machine = .init(0);
-    // FX33 (BCD) is one of the instructions not executed yet.
-    try machine.loadRom(&.{ 0xF0, 0x33 });
-    try testing.expectError(error.UnimplementedOpcode, machine.step());
+    // 5XY1 is not a CHIP-8 instruction.
+    try machine.loadRom(&.{ 0x50, 0x01 });
+    try testing.expectError(error.InvalidOpcode, machine.step());
     try testing.expectEqual(@as(u12, program_start), machine.pc);
 }
 
@@ -639,4 +716,126 @@ test "8XYN with N of 8-D or F is not an instruction" {
         try machine.loadRom(&.{ 0x80, 0x10 | n });
         try testing.expectError(error.InvalidOpcode, machine.step());
     }
+}
+
+test "CXNN sets VX to a byte from the seeded generator, masked with NN" {
+    // `testRun` seeds with 0, so a generator with the same seed predicts the byte.
+    var prng: std.Random.DefaultPrng = .init(0);
+    const expected = prng.random().int(u8) & 0x3C;
+    try testing.expectEqual(expected, (try testRun(&.{ 0xC0, 0x3C }, 1)).v[0]);
+    try testing.expectEqual(@as(u8, 0), (try testRun(&.{ 0xC0, 0x00 }, 1)).v[0]);
+}
+
+/// Like `pcAfter`, with keypad key `held` held down from the start.
+fn pcAfterHolding(program: []const u8, held: u4) !u12 {
+    var machine: Machine = .init(0);
+    try machine.loadRom(program);
+    machine.setKey(held, true);
+    for (0..program.len / 2) |_| try machine.step();
+    return machine.pc;
+}
+
+test "EX9E skips the next instruction only if the key in VX is held" {
+    try testing.expectEqual(@as(u12, 0x206), try pcAfterHolding(&.{ 0x6A, 0x05, 0xEA, 0x9E }, 5));
+    try testing.expectEqual(@as(u12, 0x204), try pcAfterHolding(&.{ 0x6A, 0x05, 0xEA, 0x9E }, 6));
+    // Only the low nibble of VX counts: 0x15 names key 5.
+    try testing.expectEqual(@as(u12, 0x206), try pcAfterHolding(&.{ 0x6A, 0x15, 0xEA, 0x9E }, 5));
+}
+
+test "EXA1 skips the next instruction only if the key in VX is not held" {
+    try testing.expectEqual(@as(u12, 0x204), try pcAfterHolding(&.{ 0x6A, 0x05, 0xEA, 0xA1 }, 5));
+    try testing.expectEqual(@as(u12, 0x206), try pcAfterHolding(&.{ 0x6A, 0x05, 0xEA, 0xA1 }, 6));
+}
+
+test "EXNN and FXNN with an unknown NN are not instructions" {
+    var machine: Machine = .init(0);
+    try machine.loadRom(&.{ 0xE0, 0x00, 0xF0, 0x00 });
+    try testing.expectError(error.InvalidOpcode, machine.step());
+    machine.pc += 2;
+    try testing.expectError(error.InvalidOpcode, machine.step());
+}
+
+test "FX15 and FX18 set the timers from VX, FX07 reads the delay timer" {
+    const machine = try testRun(&.{
+        0x60, 0x2A, // V0 = 42
+        0xF0, 0x15, // delay timer = V0
+        0xF0, 0x18, // sound timer = V0
+        0xF1, 0x07, // V1 = delay timer
+    }, 4);
+    try testing.expectEqual(@as(u8, 42), machine.delay_timer);
+    try testing.expectEqual(@as(u8, 42), machine.sound_timer);
+    try testing.expectEqual(@as(u8, 42), machine.v[1]);
+}
+
+test "FX0A waits for a key to be pressed and released, then puts it in VX" {
+    var machine: Machine = .init(0);
+    try machine.loadRom(&.{ 0xF3, 0x0A });
+
+    // No key: the instruction repeats.
+    try machine.step();
+    try testing.expectEqual(@as(u12, program_start), machine.pc);
+
+    // Held down: still waiting, for the release.
+    machine.setKey(0xB, true);
+    try machine.step();
+    try machine.step();
+    try testing.expectEqual(@as(u12, program_start), machine.pc);
+
+    // Released: the wait ends with the key in V3.
+    machine.setKey(0xB, false);
+    try machine.step();
+    try testing.expectEqual(@as(u12, program_start + 2), machine.pc);
+    try testing.expectEqual(@as(u8, 0xB), machine.v[3]);
+    try testing.expectEqual(@as(?u4, null), machine.pending_key);
+}
+
+test "FX1E adds VX to I without touching VF" {
+    const machine = try testRun(&.{
+        0x6F, 0x07, // VF = 7
+        0xA2, 0xF0, // I = 0x2F0
+        0x60, 0x20, // V0 = 0x20
+        0xF0, 0x1E, // I += V0
+    }, 4);
+    try testing.expectEqual(@as(u16, 0x310), machine.i);
+    try testing.expectEqual(@as(u8, 7), machine.v[0xF]);
+}
+
+test "FX29 points I at the glyph for the low nibble of VX" {
+    const machine = try testRun(&.{ 0x60, 0x1A, 0xF0, 0x29 }, 2);
+    try testing.expectEqual(font.glyphAddress(0xA), machine.i);
+}
+
+test "FX33 writes the hundreds, tens and ones of VX at I" {
+    const machine = try testRun(&.{
+        0xA3, 0x00, // I = 0x300
+        0x60, 205, // V0 = 205
+        0xF0, 0x33, // BCD of V0
+    }, 3);
+    try testing.expectEqualSlices(u8, &.{ 2, 0, 5 }, machine.memory[0x300..][0..3]);
+    try testing.expectEqual(@as(u16, 0x300), machine.i);
+}
+
+test "FX55 stores V0 to VX at I and moves I past them" {
+    const machine = try testRun(&.{
+        0x60, 0x01, // V0 = 1
+        0x61, 0x02, // V1 = 2
+        0x62, 0x03, // V2 = 3
+        0x63, 0x09, // V3 = 9, which F255 must not store
+        0xA3, 0x00, // I = 0x300
+        0xF2, 0x55, // store V0-V2
+    }, 6);
+    try testing.expectEqualSlices(u8, &.{ 1, 2, 3, 0 }, machine.memory[0x300..][0..4]);
+    try testing.expectEqual(@as(u16, 0x303), machine.i);
+}
+
+test "FX65 loads V0 to VX from I and moves I past them" {
+    var machine: Machine = .init(0);
+    try machine.loadRom(&.{
+        0xA3, 0x00, // I = 0x300
+        0xF2, 0x65, // load V0-V2
+    });
+    @memcpy(machine.memory[0x300..][0..4], &[_]u8{ 4, 5, 6, 7 });
+    for (0..2) |_| try machine.step();
+    try testing.expectEqualSlices(u8, &.{ 4, 5, 6, 0 }, machine.v[0..4]);
+    try testing.expectEqual(@as(u16, 0x303), machine.i);
 }

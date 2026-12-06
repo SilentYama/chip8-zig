@@ -10,11 +10,6 @@ Status: `[ ]` to do · `[~]` in progress · `[x]` done (then swept to the archiv
 
 ## To do  (top = next)
 
-- [~] CORE - **Instruction set** - the 35 original opcodes, a few groups at a time.
-  - [x] The six opcodes of the IBM logo ROM (00E0, 1NNN, 6XNN, 7XNN, ANNN, DXYN): the first ROM that draws something.
-  - [x] Flow control and subroutines (2NNN, 00EE, 3XNN, 4XNN, 5XY0, 9XY0, BNNN).
-  - [x] Arithmetic and logic (8XY0-8XYE) with the VF flag rules.
-  - [ ] Timers, keypad, random, BCD and memory (CXNN, EX9E, EXA1, FX07-FX65).
 - [ ] TESTS - **Test ROM suite** - run Timendus' chip8-test-suite headlessly and compare each final screen with a reference image.
 - [ ] TESTS - **CI** - GitHub Actions running `zig build test` and the test ROMs on every push.
 - [ ] DESKTOP - **Terminal UI** - a libvaxis frontend that runs the emulator inside the terminal, with no window of its own.
@@ -30,4 +25,5 @@ Status: `[ ]` to do · `[~]` in progress · `[x]` done (then swept to the archiv
 
 ## Done  (archive - one line per shipped milestone, newest first; detail in `CHANGELOG.md` + git)
 
+- [x] **Instruction set** - the 35 original opcodes, following the COSMAC VIP where interpreters differ. *(v0.2.4)*
 - [x] **Project scaffold** - build, core module with machine state and decoding, headless runner, tests. *(v0.1.0)*

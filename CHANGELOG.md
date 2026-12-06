@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.4] - 2026-12-06
+
+### Added
+
+- **Complete instruction set** - the emulator runs CXNN, EX9E, EXA1 and FX07-FX65, so every original CHIP-8 instruction except 0NNN now works.
+- **COSMAC VIP key wait and register dumps** - FX0A waits for the key to be released, and FX55 and FX65 leave I just past the last register.
+
 ## [0.2.3] - 2026-12-06
 
 ### Added
