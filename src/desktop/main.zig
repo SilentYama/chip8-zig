@@ -65,5 +65,6 @@ fn exitWithUsage(program: []const u8) noreturn {
 test {
     // Zig compiles, and so runs, only the tests of files something references;
     // this pulls the frontend's tested files into `zig build test`.
+    _ = @import("Buzzer.zig");
     _ = @import("Keypad.zig");
 }

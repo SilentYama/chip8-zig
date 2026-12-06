@@ -2,7 +2,7 @@
 
 A CHIP-8 emulator written in Zig.
 
-> Work in progress: the emulator runs the whole original instruction set, except 0NNN, which called the COSMAC VIP's own machine code, and games can be played in the terminal, but there is no sound yet.
+> Work in progress: the emulator runs the whole original instruction set, except 0NNN, which called the COSMAC VIP's own machine code, and games can be played in the terminal.
 
 CHIP-8 is a small virtual machine from the 1970s, made so that games could be written once and run on the hobby computers of the time, starting with the COSMAC VIP.
 It has 4 KiB of memory, 16 registers, a 64x32 monochrome screen and a 16-key hexadecimal keypad, which makes it the usual first step into emulation.
@@ -35,6 +35,8 @@ A 0 B F     Z X C V
 
 Many games check whether a key is held, so the terminal should report key releases: Windows Terminal does, and so does a terminal with the kitty keyboard protocol, such as kitty, foot or Ghostty.
 In other terminals, the VS Code terminal panel among them, a key counts as released shortly after its last press, and holding it down relies on the key repeat.
+
+The CHIP-8 buzzer rings the terminal bell once at the start of each sound, since a bell cannot last; the terminal's settings decide whether the bell plays a sound or flashes the window.
 
 `chip8 --headless path/to/rom.ch8` runs the ROM for a fixed number of instructions without the terminal UI, then prints the final screen as text.
 

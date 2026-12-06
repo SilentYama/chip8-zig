@@ -10,11 +10,6 @@ Status: `[ ]` to do · `[~]` in progress · `[x]` done (then swept to the archiv
 
 ## To do  (top = next)
 
-- [~] DESKTOP - **Terminal UI** - a libvaxis frontend that runs the emulator inside the terminal, with no window of its own.
-  - [x] Screen drawn with half-block characters, two pixels per cell (64x32 pixels in 64x16 cells).
-  - [x] 60 Hz frame loop with an adjustable number of instructions per frame.
-  - [x] Keypad on the 1234/QWER/ASDF/ZXCV keys, held state from key releases (Windows console events, kitty keyboard protocol).
-  - [ ] Buzzer through the terminal bell.
 - [ ] TESTS - **Test ROM suite** - run Timendus' chip8-test-suite headlessly and compare each final screen with a reference image.
 - [ ] TESTS - **CI** - GitHub Actions running `zig build test` and the test ROMs on every push.
 - [ ] CORE - **Quirks** - per-interpreter behaviour behind a setting, with profiles for the COSMAC VIP, SUPER-CHIP and modern CHIP-8.
@@ -25,5 +20,6 @@ Status: `[ ]` to do · `[~]` in progress · `[x]` done (then swept to the archiv
 
 ## Done  (archive - one line per shipped milestone, newest first; detail in `CHANGELOG.md` + git)
 
+- [x] **Terminal UI** - libvaxis frontend: half-block screen, 60 Hz loop with adjustable speed, keypad with key releases, terminal bell. *(v0.3.2)*
 - [x] **Instruction set** - the 35 original opcodes, following the COSMAC VIP where interpreters differ. *(v0.2.4)*
 - [x] **Project scaffold** - build, core module with machine state and decoding, headless runner, tests. *(v0.1.0)*

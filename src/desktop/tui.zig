@@ -12,6 +12,7 @@ const Io = std.Io;
 const Allocator = std.mem.Allocator;
 const chip8 = @import("chip8");
 const vaxis = @import("vaxis");
+const Buzzer = @import("Buzzer.zig");
 const Keypad = @import("Keypad.zig");
 const shared = @import("shared.zig");
 
@@ -96,6 +97,12 @@ pub fn run(io: Io, gpa: Allocator, environ_map: *std.process.Environ.Map, machin
         ui.runFrame();
         ui.draw(vx.window());
         try vx.render(writer);
+        if (ui.buzzer.update(machine.isBeeping())) {
+            // BEL: the terminal plays its bell sound, or flashes if it is
+            // set to a visual bell.
+            try writer.writeByte(0x07);
+            try writer.flush();
+        }
 
         // Each frame is due one frame duration after the previous one was
         // due, not after it ended, so a slow frame or a sleep that overshoots
@@ -113,6 +120,7 @@ const Ui = struct {
     machine: *Machine,
     rom_name: []const u8,
     keypad: Keypad,
+    buzzer: Buzzer = .{},
     /// Instructions run per frame.
     speed: u16 = shared.default_speed,
     /// Why the machine stopped, or null while it runs. A stopped machine
