@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-12-06
+
+### Added
+
+- **Arithmetic and logic** - the emulator runs 8XY0-8XY7 and 8XYE the way the COSMAC VIP did: the shifts read VY, and OR, AND and XOR clear VF.
+
 ## [0.2.2] - 2026-12-06
 
 Internal maintenance only; no user-facing changes.

@@ -13,7 +13,7 @@ Status: `[ ]` to do · `[~]` in progress · `[x]` done (then swept to the archiv
 - [~] CORE - **Instruction set** - the 35 original opcodes, a few groups at a time.
   - [x] The six opcodes of the IBM logo ROM (00E0, 1NNN, 6XNN, 7XNN, ANNN, DXYN): the first ROM that draws something.
   - [x] Flow control and subroutines (2NNN, 00EE, 3XNN, 4XNN, 5XY0, 9XY0, BNNN).
-  - [ ] Arithmetic and logic (8XY0-8XYE) with the VF flag rules.
+  - [x] Arithmetic and logic (8XY0-8XYE) with the VF flag rules.
   - [ ] Timers, keypad, random, BCD and memory (CXNN, EX9E, EXA1, FX07-FX65).
 - [ ] TESTS - **Test ROM suite** - run Timendus' chip8-test-suite headlessly and compare each final screen with a reference image.
 - [ ] TESTS - **CI** - GitHub Actions running `zig build test` and the test ROMs on every push.

@@ -199,7 +199,7 @@ fn execute(self: *Machine, instruction: Instruction) StepError!void {
         // wraps around (`+%=`) and the carry is simply lost.
         0x7 => self.v[instruction.x] +%= instruction.nn(),
         // 8XY0-8XYE: arithmetic and logic between VX and VY, chosen by N.
-        0x8 => return error.UnimplementedOpcode,
+        0x8 => try self.arithmetic(instruction),
         // 9XY0 skips the next instruction if VX != VY. As with 5XY0, the
         // last nibble must be 0.
         0x9 => {
@@ -238,6 +238,55 @@ fn returnFromSubroutine(self: *Machine) StepError!void {
     if (self.sp == 0) return error.StackUnderflow;
     self.sp -= 1;
     self.pc = self.stack[self.sp];
+}
+
+/// 8XYN: the arithmetic and logic group. N picks the operation between VX and
+/// VY, and the result goes to VX.
+///
+/// Both operands are read before anything is written, so an operation whose
+/// Y is F works on VF as it was before the instruction. The operations that
+/// set a flag write VF last, so when X is F the flag overwrites the result,
+/// as on the COSMAC VIP.
+fn arithmetic(self: *Machine, instruction: Instruction) StepError!void {
+    const x = instruction.x;
+    const vx = self.v[x];
+    const vy = self.v[instruction.y];
+
+    switch (instruction.n) {
+        // 8XY0 sets VX = VY.
+        0x0 => self.v[x] = vy,
+        // TODO: put the VF reset behind a quirk setting; SUPER-CHIP and modern interpreters leave VF alone in 8XY1-8XY3.
+        // 8XY1, 8XY2 and 8XY3 set VX to VX OR, AND, XOR VY. On the COSMAC
+        // VIP they also set VF to 0, a side effect of how its interpreter
+        // ran them, and some programs rely on it.
+        0x1 => self.setWithFlag(x, vx | vy, 0),
+        0x2 => self.setWithFlag(x, vx & vy, 0),
+        0x3 => self.setWithFlag(x, vx ^ vy, 0),
+        // 8XY4 adds VY to VX; VF = 1 if the sum passed 255 and wrapped.
+        0x4 => {
+            const sum, const carry = @addWithOverflow(vx, vy);
+            self.setWithFlag(x, sum, carry);
+        },
+        // 8XY5 sets VX = VX - VY and 8XY7 sets VX = VY - VX. VF is the
+        // opposite of a borrow: 1 when the result did not go below zero,
+        // 0 when it did and wrapped around from 255.
+        0x5 => self.setWithFlag(x, vx -% vy, @intFromBool(vx >= vy)),
+        0x7 => self.setWithFlag(x, vy -% vx, @intFromBool(vy >= vx)),
+        // TODO: put the shift source behind a quirk setting; SUPER-CHIP shifts VX in place and ignores VY.
+        // 8XY6 and 8XYE shift VY one bit right or left and store it in VX,
+        // the COSMAC VIP reading; VF gets the bit that was shifted out.
+        0x6 => self.setWithFlag(x, vy >> 1, @truncate(vy)),
+        0xE => self.setWithFlag(x, vy << 1, @intCast(vy >> 7)),
+        // 8XY8-8XYD and 8XYF are not CHIP-8 instructions.
+        else => return error.InvalidOpcode,
+    }
+}
+
+/// Writes `result` to VX, then `flag` to VF. The order matters when X is F:
+/// VF ends up holding the flag, and the result is lost.
+fn setWithFlag(self: *Machine, x: u4, result: u8, flag: u1) void {
+    self.v[x] = result;
+    self.v[0xF] = flag;
 }
 
 /// Skips the next instruction when `condition` holds, for 3XNN, 4XNN, 5XY0
@@ -513,4 +562,81 @@ test "BNNN jumps to NNN + V0, wrapping at the end of memory" {
     try testing.expectEqual(@as(u12, 0x305), try pcAfter(&.{ 0x60, 0x05, 0xB3, 0x00 }));
     // 0xFFF + 0xFF = 0x10FE, which wraps to 0x0FE.
     try testing.expectEqual(@as(u12, 0x0FE), try pcAfter(&.{ 0x60, 0xFF, 0xBF, 0xFF }));
+}
+
+/// Sets V0 = `vx`, V1 = `vy` and VF = 7, then runs 801N, for the 8XYN tests
+/// below. No operation writes 7 to VF, so a test can tell whether VF was
+/// left alone.
+fn testArithmetic(n: u4, vx: u8, vy: u8) !Machine {
+    const program = [_]u8{
+        0x60, vx, // V0 = vx
+        0x61, vy, // V1 = vy
+        0x6F, 0x07, // VF = 7
+        0x80, 0x10 | @as(u8, n), // 801N
+    };
+    return testRun(&program, 4);
+}
+
+/// Checks V0, the result, and VF, the flag, after `testArithmetic`.
+fn expectResultAndFlag(machine: Machine, result: u8, flag: u8) !void {
+    try testing.expectEqual(result, machine.v[0]);
+    try testing.expectEqual(flag, machine.v[0xF]);
+}
+
+test "8XY0 copies VY to VX and leaves VF alone" {
+    try expectResultAndFlag(try testArithmetic(0x0, 0x12, 0x34), 0x34, 7);
+}
+
+test "8XY1, 8XY2 and 8XY3 compute OR, AND and XOR and reset VF" {
+    try expectResultAndFlag(try testArithmetic(0x1, 0b1100, 0b1010), 0b1110, 0);
+    try expectResultAndFlag(try testArithmetic(0x2, 0b1100, 0b1010), 0b1000, 0);
+    try expectResultAndFlag(try testArithmetic(0x3, 0b1100, 0b1010), 0b0110, 0);
+}
+
+test "8XY4 adds VY to VX and sets VF on a carry" {
+    try expectResultAndFlag(try testArithmetic(0x4, 0x12, 0x34), 0x46, 0);
+    try expectResultAndFlag(try testArithmetic(0x4, 0xFF, 0x02), 0x01, 1);
+}
+
+test "8XY5 subtracts VY from VX and clears VF on a borrow" {
+    try expectResultAndFlag(try testArithmetic(0x5, 5, 3), 2, 1);
+    try expectResultAndFlag(try testArithmetic(0x5, 5, 5), 0, 1);
+    try expectResultAndFlag(try testArithmetic(0x5, 3, 5), 0xFE, 0);
+}
+
+test "8XY7 sets VX to VY minus VX and clears VF on a borrow" {
+    try expectResultAndFlag(try testArithmetic(0x7, 3, 5), 2, 1);
+    try expectResultAndFlag(try testArithmetic(0x7, 5, 5), 0, 1);
+    try expectResultAndFlag(try testArithmetic(0x7, 5, 3), 0xFE, 0);
+}
+
+test "8XY6 shifts VY right into VX and puts the bit shifted out in VF" {
+    const machine = try testArithmetic(0x6, 0x00, 0x05);
+    try expectResultAndFlag(machine, 0x02, 1);
+    try testing.expectEqual(@as(u8, 0x05), machine.v[1]);
+    try expectResultAndFlag(try testArithmetic(0x6, 0xFF, 0x04), 0x02, 0);
+}
+
+test "8XYE shifts VY left into VX and puts the bit shifted out in VF" {
+    const machine = try testArithmetic(0xE, 0x00, 0x81);
+    try expectResultAndFlag(machine, 0x02, 1);
+    try testing.expectEqual(@as(u8, 0x81), machine.v[1]);
+    try expectResultAndFlag(try testArithmetic(0xE, 0xFF, 0x40), 0x80, 0);
+}
+
+test "8XYN with X = F keeps the flag in VF, not the result" {
+    // VF = 255 + 1 = 0 with a carry, so VF ends up 1.
+    var machine = try testRun(&.{ 0x6F, 0xFF, 0x61, 0x01, 0x8F, 0x14 }, 3);
+    try testing.expectEqual(@as(u8, 1), machine.v[0xF]);
+    // VF = 1 - 2 = 255 with a borrow, so VF ends up 0.
+    machine = try testRun(&.{ 0x6F, 0x01, 0x61, 0x02, 0x8F, 0x15 }, 3);
+    try testing.expectEqual(@as(u8, 0), machine.v[0xF]);
+}
+
+test "8XYN with N of 8-D or F is not an instruction" {
+    for ([_]u8{ 0x8, 0x9, 0xA, 0xB, 0xC, 0xD, 0xF }) |n| {
+        var machine: Machine = .init(0);
+        try machine.loadRom(&.{ 0x80, 0x10 | n });
+        try testing.expectError(error.InvalidOpcode, machine.step());
+    }
 }
