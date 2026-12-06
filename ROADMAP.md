@@ -25,7 +25,7 @@ Status: `[ ]` to do · `[~]` in progress · `[x]` done (then swept to the archiv
 - [ ] CORE - **Quirks** - per-interpreter behaviour behind a setting, with profiles for the COSMAC VIP, SUPER-CHIP and modern CHIP-8.
 - [ ] WEB - **Browser build** - wasm32 core with a canvas page on GitHub Pages, shipping CC0 games from the CHIP-8 Archive and loading ROMs from disk.
 - [ ] TOOLS - **Debugger panels** - registers, stack, memory and disassembly next to the screen in the terminal UI, with pause and single step.
-- [ ] REPO - **README showcase** - GIF at the top, link to the live demo, GitHub topics.
+- [ ] REPO - **README and repo page** - GIF at the top, link to the live demo, GitHub topics.
 - [ ] CORE - **SUPER-CHIP and XO-CHIP** - the 128x64 mode, scrolling and the XO-CHIP extensions.
 
 ## Done  (archive - one line per shipped milestone, newest first; detail in `CHANGELOG.md` + git)
