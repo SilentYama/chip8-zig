@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.12.15] - 2026-12-08
+
+### Fixed
+
+- **Lines over the screen** - the faint lines over the page's screen come out even at display scales such as 125% and 150%, where some were drawn thicker, most of all while the screen had the keyboard focus.
+
 ## [0.12.14] - 2026-12-08
 
 ### Added

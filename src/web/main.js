@@ -151,6 +151,8 @@ const root = document.documentElement;
 const canvas = document.getElementById("screen");
 /** The focusable box around the canvas: the element that holds the keyboard while a program plays. */
 const screenArea = document.getElementById("screen-area");
+/** The canvas over the screen that holds its faint vertical lines (see `drawScanlines`). */
+const scanlines = document.getElementById("scanlines");
 const keypadElement = document.getElementById("keypad");
 const fileInput = document.getElementById("rom-file");
 const runButton = document.getElementById("run");
@@ -228,6 +230,7 @@ let palette = [
 ];
 
 buildKeypad();
+wireScanlines();
 wireTheme();
 wireSound();
 wireMachineTip();
@@ -342,6 +345,52 @@ async function insertCartridge(cartridge) {
     // On a narrow screen the console may be scrolled away above the cartridges.
     const smooth = !matchMedia("(prefers-reduced-motion: reduce)").matches;
     consoleElement.scrollIntoView({ block: "nearest", behavior: smooth ? "smooth" : "auto" });
+}
+
+/**
+ * Keeps the screen's lines drawn: whenever the screen changes size, and when
+ * the display scale changes, as when the window moves to another monitor,
+ * which need not change the screen's size in CSS pixels.
+ */
+function wireScanlines() {
+    // The observer also calls drawScanlines for the first layout.
+    new ResizeObserver(drawScanlines).observe(scanlines);
+    const watchScale = () => {
+        matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`).addEventListener(
+            "change",
+            () => {
+                drawScanlines();
+                watchScale();
+            },
+            { once: true },
+        );
+    };
+    watchScale();
+}
+
+/**
+ * Draws the faint vertical lines over the screen, like the mask of an old
+ * screen: one at the left edge of each of the 128 columns of hires pixels,
+ * in black at 18%. They are drawn at the screen's device resolution, each one
+ * CSS pixel wide rounded to whole device pixels and starting on a whole one,
+ * so they all come out alike at any display scale; as a CSS gradient, the
+ * browser rounded each line its own way at 125% or 150%, and thickened some.
+ */
+function drawScanlines() {
+    const ratio = window.devicePixelRatio || 1;
+    const box = scanlines.getBoundingClientRect();
+    const width = Math.round(box.width * ratio);
+    const height = Math.round(box.height * ratio);
+    if (width === 0 || height === 0) return;
+    // Resizing the canvas also clears it.
+    scanlines.width = width;
+    scanlines.height = height;
+    const lines = scanlines.getContext("2d");
+    lines.fillStyle = "rgb(0 0 0 / 18%)";
+    const lineWidth = Math.max(1, Math.round(ratio));
+    for (let column = 0; column < 128; column++) {
+        lines.fillRect(Math.round((column * width) / 128), 0, lineWidth, height);
+    }
 }
 
 function buildKeypad() {

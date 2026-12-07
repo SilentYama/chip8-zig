@@ -39,6 +39,7 @@ The open work is in `ROADMAP.md`.
 - libvaxis drops every colour under `NO_COLOR`, which would blank the half-block screen; the terminal UI then draws with characters alone (`monochrome`).
 - The test ROM suite runs SUPER-CHIP at 30 instructions per frame: at 11 the quirks test misreads its legacy display wait.
 - Safari suspends the page's audio, which the page resumes on the next key or click; without Web Audio the program runs silent.
+- The lines over the page's screen are drawn on a canvas at device resolution (`drawScanlines`): as a CSS gradient, the browser rounded them unevenly at display scales like 125% and 150%.
 - Every Pages site of the account shares one origin, so the page's localStorage keys start with `chip8-zig:` (`storageKey` in `main.js`); the theme script in `index.html` writes its key out in full.
 
 ## Cartridges

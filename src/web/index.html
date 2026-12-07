@@ -63,6 +63,8 @@
                  keys reach the program instead of scrolling the page. -->
             <div class="screen" id="screen-area" tabindex="0" role="application" aria-label="Screen: while it has focus, the keyboard plays the program">
               <canvas id="screen" width="128" height="64" aria-hidden="true"></canvas>
+              <!-- The lines over the picture, like the mask of an old screen; main.js draws them. -->
+              <canvas class="scanlines" id="scanlines" aria-hidden="true"></canvas>
             </div>
             <div class="bezel-label bezel-caption" id="bezel-caption">
               <!-- Shown for XO-CHIP programs, the ones that draw in four colours. -->
