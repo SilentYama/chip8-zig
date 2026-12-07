@@ -75,7 +75,7 @@ export fn loadAttract() void {
     machine = .init(0, attract.quirks);
     platform_seen = .chip8;
     // Cannot fail: the program is a little over a kilobyte.
-    machine.loadRom(attract.rom) catch unreachable;
+    machine.loadRom(attract.hires.rom) catch unreachable;
 }
 
 /// Instructions per frame to run the attract screen at.

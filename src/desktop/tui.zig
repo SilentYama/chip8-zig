@@ -217,7 +217,7 @@ fn play(io: Io, gpa: Allocator, arena: Allocator, environ_map: *std.process.Envi
     };
     switch (session) {
         .file => |program| try ui.start(program),
-        .cartridges => ui.startAttract(),
+        .cartridges => ui.startAttract(Size.large.fits(vx.window())),
     }
     const clock: Io.Clock = .awake;
     var next_frame = clock.now(io);
@@ -228,6 +228,7 @@ fn play(io: Io, gpa: Allocator, arena: Allocator, environ_map: *std.process.Envi
             .focus_out => ui.keypad.releaseAll(),
             .winsize => |size| try vx.resize(gpa, writer, size),
         };
+        ui.fitAttract(vx.window());
         const ring = ui.runFrame();
         ui.draw(vx.window());
         try vx.render(writer);
@@ -263,6 +264,9 @@ const Ui = struct {
     monochrome: bool,
     /// What the frames show.
     showing: enum { attract, picker, program } = .picker,
+    /// Which version of the attract screen runs while it shows: hires, or
+    /// lores for a terminal too small for the hires one.
+    attract_hires: bool = false,
     picker: Picker = .{},
     /// The program shown, or the last one, set by `start` with its machine.
     program: Program = undefined,
@@ -310,15 +314,26 @@ const Ui = struct {
     }
 
     /// Runs the attract screen, the console's own program, until a key is
-    /// pressed.
-    fn startAttract(self: *Ui) void {
+    /// pressed: its `hires` version, or its lores one for a terminal with
+    /// room only for half the hires screen.
+    fn startAttract(self: *Ui, hires: bool) void {
         self.machine = .init(0, attract.quirks);
-        // Cannot fail: the program is a little over a kilobyte.
-        self.machine.loadRom(attract.rom) catch unreachable;
+        // Cannot fail: either version is a little over a kilobyte.
+        self.machine.loadRom(if (hires) attract.hires.rom else attract.lores.rom) catch unreachable;
+        self.attract_hires = hires;
         self.speed = attract.speed;
         self.colors = palette;
         self.stopped = null;
         self.showing = .attract;
+    }
+
+    /// Keeps the attract screen in the version `win`, the terminal's window,
+    /// has room for, starting it over in the other one when a resize takes
+    /// the terminal past 130x36 either way.
+    fn fitAttract(self: *Ui, win: vaxis.Window) void {
+        if (self.showing != .attract) return;
+        const hires = Size.large.fits(win);
+        if (hires != self.attract_hires) self.startAttract(hires);
     }
 
     /// Starts the cartridge chosen in the picker.
@@ -355,6 +370,12 @@ const Ui = struct {
         switch (self.showing) {
             .attract => {
                 if (key.matches(vaxis.Key.escape, .{})) return false;
+                // Any key but F1 to F35: the answer to the cursor position
+                // query libvaxis makes at startup, ESC [ 1 ; 1 R, reads as F3
+                // when it comes after libvaxis has stopped waiting for it, as
+                // in Windows Terminal, and would skip the attract screen
+                // before anyone saw it.
+                if (key.codepoint >= vaxis.Key.f1 and key.codepoint <= vaxis.Key.f35) return true;
                 self.showing = .picker;
             },
             .picker => {
@@ -424,9 +445,6 @@ const Ui = struct {
             _ = win.printSegment(.{ .text = text }, .{ .wrap = .word });
             return;
         };
-        // The attract screen's small letters blur at half size, so a terminal
-        // too small for it goes straight on to the cartridges.
-        if (self.showing == .attract and size == .small) self.showing = .picker;
         const picking = self.showing == .picker;
 
         const layout_width = size.layoutWidth();

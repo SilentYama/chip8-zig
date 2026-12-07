@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.12.9] - 2026-12-07
+
+### Changed
+
+- **Attract screen in a small terminal** - a terminal smaller than 130x36 shows the attract screen too, in a lores version drawn for it that asks to "PRESS A KEY", instead of going straight to the cartridges; resizing the window switches between the two.
+
+### Fixed
+
+- **Attract screen in Windows Terminal** - the attract screen no longer gives way to the cartridges as soon as it opens: the terminal's late answer to a question asked at startup read as a press of F3, and function keys no longer count as the key that goes on.
+
 ## [0.12.8] - 2026-12-07
 
 ### Changed

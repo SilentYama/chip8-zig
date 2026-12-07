@@ -16,7 +16,8 @@ const std = @import("std");
 const chip8 = @import("chip8");
 
 /// The attract screen: the program the frontends run until a cartridge is
-/// picked, with the quirks and speed to run it at.
+/// picked, in a hires and a lores version, with the quirks and speed to run
+/// them at.
 pub const attract = @import("attract.zig");
 
 /// The quirk options of a CHIP-8 Archive entry, named after Octo's settings

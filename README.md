@@ -47,7 +47,7 @@ The browser page's JavaScript and CSS are checked with [Biome](https://biomejs.d
 
 ## Playing in the terminal
 
-`chip8` on its own shows the attract screen of the browser page, then on any key offers the page's eighteen games, as cartridges on a page per platform; a terminal too small for the attract screen goes straight to the cartridges. The arrows choose one, moving on to the next page past the edge of one, Tab turns to the next platform, and Enter plays the game with the speed and quirks of its CHIP-8 Archive entry and, on XO-CHIP, in its colours.
+`chip8` on its own shows the attract screen of the browser page, in a lores version of its own in a terminal smaller than 130x36, then on any key offers the page's eighteen games, as cartridges on a page per platform. The arrows choose one, moving on to the next page past the edge of one, Tab turns to the next platform, and Enter plays the game with the speed and quirks of its CHIP-8 Archive entry and, on XO-CHIP, in its colours.
 `Esc` comes back to the cartridges, and `Esc` there quits.
 `chip8 path/to/rom.ch8` plays a ROM of your own instead, with Octo's quirks unless `--quirks` names others (see Quirks below), until `Esc` quits.
 Either way it runs in the terminal you start it from, which needs 66x20 cells and true colour; with 130x36 cells it draws every screen twice as large and every pixel of SUPER-CHIP's hires mode, which a smaller terminal shows at half size, each 2x2 block of pixels as one, with a note on the frame.
