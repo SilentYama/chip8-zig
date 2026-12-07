@@ -60,6 +60,15 @@ export fn load(length: u32, seed: u32, quirks: u32) bool {
     return true;
 }
 
+/// The quirk settings of one of the core's profiles, packed as `load` takes
+/// them: 0 for Octo, 1 for the COSMAC VIP, 2 for SUPER-CHIP as modern
+/// interpreters run it, 3 for SUPER-CHIP 1.1 on the HP 48. `PROFILES` in
+/// main.js names them in this order, so change them together.
+export fn profileQuirks(index: u32) u32 {
+    const profiles = [_]chip8.Quirks{ .octo, .cosmac_vip, .superchip, .superchip_legacy };
+    return profiles[@min(index, profiles.len - 1)].toBits();
+}
+
 /// Starts a fresh machine running the attract screen (see attract.zig), the
 /// page's own program, until `load` starts one of the user's.
 export fn loadAttract() void {

@@ -72,6 +72,7 @@ The page offers eighteen games as cartridges, on a shelf for each platform, CC0 
 Until one is picked, the console runs its attract screen, a hires CHIP-8 program of its own that `src/web/attract.zig` builds from readable instructions and pixel-art glyphs.
 The archive has many more games, which load from disk too, for all three platforms.
 Each cartridge runs with the quirks its archive entry declares and, on XO-CHIP, in the colours it gives; a program loaded from disk runs with Octo's quirks, in four colours of the page's own.
+The Machine button opens the settings of the program in the slot, over the page: one of the quirk profiles or settings of your own, and its four colours, kept for that program in the browser.
 Programs play with the same keys as the terminal, or with the keypad on the page.
 The buzzer is a real tone there, lasting as long as the program asks, and an XO-CHIP program plays its own sound patterns at their pitch; the speaker grill switches the sound off and on.
 Above the screen the console names the program's platform, CHIP-8, SUPER-CHIP or XO-CHIP, as soon as the program runs its instructions, with its resolution; an XO-CHIP program shows its four colours under the screen, and the Save light comes on when a program saves its high score.

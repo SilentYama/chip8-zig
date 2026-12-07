@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.10.2] - 2026-12-07
+
+### Added
+
+- **Machine settings** - the Machine button opens a panel over the page where the program in the slot gets a quirk profile or settings of its own and its own colours, kept for it in the browser; the program waits while the panel is open, and until there is a program the button says it waits for one.
+
+### Fixed
+
+- **Header links** - switching the theme no longer shifts the Cartridges and Machine links beside its button.
+
 ## [0.10.1] - 2026-12-07
 
 ### Added

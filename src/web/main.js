@@ -58,6 +58,35 @@ const QUIRK_BITS = {
   loresDxy0_8x16: 1 << 9,
 };
 
+/** What each quirk setting does, as the Machine panel lists them, in the order of QUIRK_BITS. */
+const QUIRK_LABELS = {
+  vfReset: "OR, AND and XOR reset VF",
+  memoryIncrementsI: "FX55 and FX65 move I",
+  displayWait: "Drawing waits a frame in lores",
+  wrapSprites: "Sprites wrap at the edges",
+  shiftReadsVy: "Shifts read VY",
+  jumpWithVx: "BNNN jumps with VX",
+  halfPixelScroll: "Scrolls by half a pixel in lores",
+  modeSwitchClears: "Mode switches clear the screen",
+  hiresVfCountsRows: "VF counts rows in hires",
+  loresDxy0_8x16: "DXY0 is 8×16 in lores",
+};
+
+/**
+ * The core's quirk profiles, as the Machine panel offers them, in the order
+ * `chip8.profileQuirks` numbers them (see src/web/main.zig), which gives each
+ * one's settings. `about` says what each is for, under the list.
+ */
+const PROFILES = [
+  { name: "Octo", about: "Octo's defaults, which most of the CHIP-8 Archive's games expect." },
+  { name: "COSMAC VIP", about: "The original interpreter, for classic CHIP-8 programs." },
+  { name: "SUPER-CHIP", about: "SUPER-CHIP as modern interpreters run it." },
+  { name: "SUPER-CHIP 1.1 (HP 48)", about: "SUPER-CHIP as it ran on HP 48 calculators." },
+];
+
+/** What the Custom choice of the Machine panel's behaviour list stands for. */
+const CUSTOM_ABOUT = "Settings of your own, ticked below.";
+
 /**
  * The quirk bits for a program from the options of its CHIP-8 Archive entry,
  * which name Octo's settings. An option the entry leaves out is false, Octo's
@@ -253,6 +282,16 @@ const soundStateElement = document.getElementById("sound-state");
 const grillElement = document.getElementById("grill");
 const statusElement = document.getElementById("status");
 const themeButton = document.getElementById("theme-toggle");
+const machineButton = document.getElementById("machine-button");
+const machineTip = document.getElementById("machine-tip");
+const machineDialog = document.getElementById("machine-dialog");
+const machineForElement = document.getElementById("machine-for");
+const machinePlatformElement = document.getElementById("machine-platform");
+const behaviourSelect = document.getElementById("behaviour");
+const behaviourAboutElement = document.getElementById("behaviour-about");
+const quirkList = document.getElementById("quirk-list");
+const behaviourNote = document.getElementById("behaviour-note");
+const colourInputs = [...machineDialog.querySelectorAll("input[type=color]")];
 const consoleElement = document.querySelector(".console");
 
 /** The cartridges' buttons, in the order of CARTRIDGES. */
@@ -297,6 +336,7 @@ let palette = [
 buildKeypad();
 wireTheme();
 wireSound();
+wireMachineTip();
 showSpeed();
 start();
 
@@ -318,6 +358,7 @@ async function start() {
   }
   wireControls();
   buildCartridges();
+  wireMachine();
   // The console shows its attract screen, its own CHIP-8 program, until a
   // cartridge is picked; it is running, so the power light is on.
   chip8.loadAttract();
@@ -517,6 +558,11 @@ function hexToRgb(hex) {
   return [(value >> 16) & 0xff, (value >> 8) & 0xff, value & 0xff];
 }
 
+/** [r, g, b] to "#rrggbb". */
+function rgbToHex(rgb) {
+  return `#${rgb.map((value) => value.toString(16).padStart(2, "0")).join("")}`;
+}
+
 function wireControls() {
   fileInput.addEventListener("change", async () => {
     const file = fileInput.files[0];
@@ -539,7 +585,8 @@ function wireControls() {
   document.getElementById("faster").addEventListener("click", () => changeSpeed(1));
 
   window.addEventListener("keydown", (event) => {
-    if (event.ctrlKey || event.altKey || event.metaKey) return;
+    // With the Machine panel open, keys belong to its controls.
+    if (event.ctrlKey || event.altKey || event.metaKey || machineDialog.open) return;
     const key = keysByCode.get(event.code);
     if (key !== undefined) {
       event.preventDefault();
@@ -559,8 +606,9 @@ function wireControls() {
   // would press it again: restart the cartridge, pause the program. The
   // focus goes back to the screen instead. A button pressed from the
   // keyboard (detail 0) keeps it, so keyboard users stay where they are.
+  // The Machine panel keeps the focus on its own buttons until it closes.
   document.addEventListener("click", (event) => {
-    if (program && event.detail > 0 && event.target.closest("button")) focusScreen();
+    if (program && event.detail > 0 && event.target.closest("button") && !machineDialog.open) focusScreen();
   });
   window.addEventListener("keyup", (event) => {
     const key = keysByCode.get(event.code);
@@ -574,7 +622,9 @@ function wireControls() {
 
 /**
  * Starts `bytes` as the program in the slot. `cartridge` is the entry of
- * CARTRIDGES it came from, or null for a file loaded from disk.
+ * CARTRIDGES it came from, or null for a file loaded from disk. The program
+ * runs with the machine settings saved for it in the Machine panel, and
+ * otherwise with its archive entry's, or Octo's for a file from disk.
  */
 function loadProgram(name, bytes, cartridge = null) {
   const capacity = chip8.romBufferSize();
@@ -582,17 +632,24 @@ function loadProgram(name, bytes, cartridge = null) {
     setStatus(`${name} is ${bytes.length} bytes, more than the ${capacity} bytes a program can have.`);
     return;
   }
+  const id = programId(bytes);
+  const settings = loadMachineSettings(id);
+  const defaultQuirks = cartridge ? archiveQuirks(cartridge.archive) : OCTO_QUIRKS;
+  const quirks = settings.quirks ?? defaultQuirks;
   new Uint8Array(chip8.memory.buffer, chip8.romBuffer(), capacity).set(bytes);
   const seed = crypto.getRandomValues(new Uint32Array(1))[0];
-  const quirks = cartridge ? archiveQuirks(cartridge.archive) : OCTO_QUIRKS;
   chip8.load(bytes.length, seed, quirks);
   // Keys held now stay held in the new machine.
   for (const [key, button] of keyButtons) chip8.setKey(key, button.hasAttribute("data-held"));
 
   attracting = false;
-  program = { name, bytes, cartridge, flagsKey: flagsKey(bytes), platform: declaredPlatform(cartridge) };
-  applyPalette(cartridge?.colors);
+  program = { name, bytes, cartridge, id, platform: declaredPlatform(cartridge), quirks, defaultQuirks, settings };
+  applyPalette(settings.colors ?? cartridge?.colors);
   restoreFlags();
+  // The Machine button now has a program to set up, and its tooltip nothing to say.
+  machineButton.removeAttribute("aria-disabled");
+  machineButton.removeAttribute("aria-describedby");
+  hideMachineTip();
   slotElement.textContent = name;
   CARTRIDGES.forEach((entry, index) => {
     cartridgeButtons[index].setAttribute("aria-pressed", String(entry === cartridge));
@@ -604,13 +661,249 @@ function loadProgram(name, bytes, cartridge = null) {
 }
 
 /**
- * The localStorage key for a program's flags: its length and an FNV-1a hash
- * of its bytes, so a game finds its flags again whatever its file is called.
+ * What identifies a program in localStorage: its length and an FNV-1a hash of
+ * its bytes, so a game finds its flags and its machine settings again,
+ * whatever its file is called. They are kept under `flags-` and `machine-`
+ * followed by it.
  */
-function flagsKey(bytes) {
+function programId(bytes) {
   let hash = 0x811c9dc5;
   for (const byte of bytes) hash = Math.imul(hash ^ byte, 0x01000193) >>> 0;
-  return `flags-${bytes.length}-${hash.toString(16).padStart(8, "0")}`;
+  return `${bytes.length}-${hash.toString(16).padStart(8, "0")}`;
+}
+
+/**
+ * The machine settings saved for program `id` in the Machine panel: `quirks`,
+ * packed like QUIRK_BITS, and `colors`, four #rrggbb. Either is left out
+ * while the program keeps its default; anything else stored there is
+ * ignored, so a damaged entry falls back to the defaults.
+ */
+function loadMachineSettings(id) {
+  let saved = null;
+  try {
+    saved = JSON.parse(localStorage.getItem(`machine-${id}`));
+  } catch {}
+  const settings = {};
+  if (Number.isInteger(saved?.quirks)) settings.quirks = saved.quirks & 0x3ff;
+  if (Array.isArray(saved?.colors) && saved.colors.length === 4 && saved.colors.every((c) => /^#[0-9a-f]{6}$/i.test(c))) {
+    settings.colors = saved.colors;
+  }
+  return settings;
+}
+
+/** Saves the program's machine settings, or forgets them once both are back to the defaults. */
+function saveMachineSettings() {
+  try {
+    if (Object.keys(program.settings).length === 0) {
+      localStorage.removeItem(`machine-${program.id}`);
+    } else {
+      localStorage.setItem(`machine-${program.id}`, JSON.stringify(program.settings));
+    }
+  } catch {
+    // Storage can be off; the settings then last until the page closes.
+  }
+}
+
+/** The profiles' packed settings, read from the core once it has loaded (see `wireMachine`). */
+let profileBits = [];
+/** Whether the program ran when the Machine panel opened, so that closing it resumes the program. */
+let resumeAfterMachine = false;
+/** Whether the Machine panel is closing to restart the program with its settings. */
+let restartAfterMachine = false;
+
+/**
+ * The Machine panel: the behaviour and the colours of the program in the
+ * slot, saved for it as they change. New colours show at once; a new
+ * behaviour needs a fresh machine, which Restart with these starts, or the
+ * program's next start. The program pauses while the panel is open, a modal
+ * dialog that Escape closes and that keeps the page behind it out of reach.
+ */
+function wireMachine() {
+  profileBits = PROFILES.map((_, index) => chip8.profileQuirks(index));
+  PROFILES.forEach(({ name }, index) => behaviourSelect.add(new Option(name, String(index))));
+  behaviourSelect.add(new Option("Custom", "custom"));
+  for (const [quirk, text] of Object.entries(QUIRK_LABELS)) {
+    const label = document.createElement("label");
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.dataset.quirk = quirk;
+    label.append(box, text);
+    quirkList.append(label);
+  }
+
+  machineButton.addEventListener("click", openMachine);
+  behaviourSelect.addEventListener("change", () => {
+    if (behaviourSelect.value === "custom") {
+      quirkList.closest("details").open = true;
+    } else {
+      showQuirks(profileBits[Number(behaviourSelect.value)]);
+    }
+    showAbout();
+    changeQuirks();
+  });
+  quirkList.addEventListener("change", () => {
+    showProfile(chosenQuirks());
+    changeQuirks();
+  });
+  for (const input of colourInputs) input.addEventListener("input", changeColors);
+  document.getElementById("machine-restart").addEventListener("click", () => {
+    restartAfterMachine = true;
+    machineDialog.close();
+  });
+  document.getElementById("machine-defaults").addEventListener("click", () => {
+    program.settings = {};
+    saveMachineSettings();
+    showQuirks(program.defaultQuirks);
+    showProfile(program.defaultQuirks);
+    applyPalette(program.cartridge?.colors);
+    showColors();
+    showBehaviourNote();
+  });
+  machineDialog.addEventListener("close", closedMachine);
+}
+
+/** How long a tap on the Machine button shows its tooltip, where no hover keeps it up. */
+const MACHINE_TIP_MS = 2500;
+/** The timer that hides the tooltip again after a tap. */
+let machineTipTimer = 0;
+
+/**
+ * The tooltip under the Machine button, which says, while the slot is empty,
+ * that the button waits for a program: shown while the pointer is over the
+ * button or the keyboard focus is on it, and for a moment after a click or
+ * a tap. Escape hides it.
+ */
+function wireMachineTip() {
+  const show = () => machineTip.toggleAttribute("data-shown", !program);
+  machineButton.addEventListener("pointerenter", show);
+  machineButton.addEventListener("focus", show);
+  machineButton.addEventListener("pointerleave", hideMachineTip);
+  machineButton.addEventListener("blur", hideMachineTip);
+  // On a touch screen the pointer leaves the button before the click arrives.
+  machineButton.addEventListener("click", () => {
+    if (program) return;
+    show();
+    clearTimeout(machineTipTimer);
+    machineTipTimer = setTimeout(hideMachineTip, MACHINE_TIP_MS);
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") hideMachineTip();
+  });
+}
+
+function hideMachineTip() {
+  machineTip.toggleAttribute("data-shown", false);
+}
+
+/** Pauses the program and opens the Machine panel on its settings: those it starts with next. */
+function openMachine() {
+  if (!program) return;
+  resumeAfterMachine = running;
+  restartAfterMachine = false;
+  setRunning(false);
+  // A stopped program keeps the reason it stopped in the status line.
+  if (!stopped) setStatus(`${program.name} is paused while the machine settings are open.`);
+  machineForElement.textContent = `For ${program.name}, kept for it in this browser.`;
+  machinePlatformElement.textContent = platformNote();
+  const quirks = program.settings.quirks ?? program.defaultQuirks;
+  showQuirks(quirks);
+  showProfile(quirks);
+  showColors();
+  showBehaviourNote();
+  machineDialog.showModal();
+}
+
+/** After the Machine panel closes: restarts the program if asked to, otherwise resumes it if it ran before. */
+function closedMachine() {
+  if (restartAfterMachine) {
+    loadProgram(program.name, program.bytes, program.cartridge);
+    return;
+  }
+  if (resumeAfterMachine) {
+    setRunning(true);
+  } else if (!stopped) {
+    setStatus(`${program.name} is paused.`);
+  }
+  focusScreen();
+}
+
+/** Where the platform the console shows comes from, in words, for the Machine panel. */
+function platformNote() {
+  const seen = chip8.platform();
+  const name = PLATFORMS[Math.max(program.platform, seen)].name;
+  if (seen > program.platform) return `${name}: the program has run ${name} instructions.`;
+  if (program.cartridge) return `${name}, as the cartridge's archive entry says.`;
+  return `${name}: so far the program has run only CHIP-8 instructions.`;
+}
+
+/** The settings the panel's boxes are ticked for, packed like QUIRK_BITS. */
+function chosenQuirks() {
+  let bits = 0;
+  for (const box of quirkList.querySelectorAll("input")) {
+    if (box.checked) bits |= QUIRK_BITS[box.dataset.quirk];
+  }
+  return bits;
+}
+
+/** Ticks the panel's boxes for the packed settings `bits`. */
+function showQuirks(bits) {
+  for (const box of quirkList.querySelectorAll("input")) box.checked = (bits & QUIRK_BITS[box.dataset.quirk]) !== 0;
+}
+
+/** Shows in the Behaviour list the profile with the settings `bits`, or Custom when none has them. */
+function showProfile(bits) {
+  const index = profileBits.indexOf(bits);
+  behaviourSelect.value = index === -1 ? "custom" : String(index);
+  showAbout();
+}
+
+/** Says under the Behaviour list what the chosen profile is for. */
+function showAbout() {
+  const value = behaviourSelect.value;
+  behaviourAboutElement.textContent = value === "custom" ? CUSTOM_ABOUT : PROFILES[Number(value)].about;
+}
+
+/** Keeps the ticked settings for the program's next start, and says so while they differ from those it runs with. */
+function changeQuirks() {
+  const bits = chosenQuirks();
+  if (bits === program.defaultQuirks) {
+    delete program.settings.quirks;
+  } else {
+    program.settings.quirks = bits;
+  }
+  saveMachineSettings();
+  showBehaviourNote();
+}
+
+function showBehaviourNote() {
+  behaviourNote.hidden = (program.settings.quirks ?? program.defaultQuirks) === program.quirks;
+}
+
+/** Puts the screen's current colours in the panel's colour inputs. */
+function showColors() {
+  colourInputs.forEach((input, index) => {
+    input.value = rgbToHex(palette[index]);
+  });
+}
+
+/** Shows the chosen colours on the screen at once, and keeps them for the program unless they are its defaults. */
+function changeColors() {
+  const colors = colourInputs.map((input) => input.value.toLowerCase());
+  if (colors.join() === defaultColors().join()) {
+    delete program.settings.colors;
+    applyPalette(program.cartridge?.colors);
+  } else {
+    program.settings.colors = colors;
+    applyPalette(colors);
+  }
+  saveMachineSettings();
+}
+
+/** The colours the program has with no settings of its own: its cartridge's, or the console's. */
+function defaultColors() {
+  if (program.cartridge?.colors) return program.cartridge.colors;
+  const style = getComputedStyle(root);
+  return [0, 1, 2, 3].map((i) => rgbToHex(hexToRgb(style.getPropertyValue(`--palette-${i}`))));
 }
 
 /** The machine's flag registers, FX75 and FX85's, as a fresh view of the module's memory. */
@@ -626,7 +919,7 @@ function flagsView() {
 function restoreFlags() {
   let saved = null;
   try {
-    saved = localStorage.getItem(program.flagsKey);
+    saved = localStorage.getItem(`flags-${program.id}`);
   } catch {}
   if (!saved) return;
   const view = flagsView();
@@ -641,7 +934,7 @@ function saveFlagsIfChanged() {
   flashSaveLight();
   const hex = Array.from(flagsView(), (byte) => byte.toString(16).padStart(2, "0")).join("");
   try {
-    localStorage.setItem(program.flagsKey, hex);
+    localStorage.setItem(`flags-${program.id}`, hex);
   } catch {}
 }
 

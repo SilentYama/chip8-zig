@@ -28,6 +28,13 @@
       <h1>CHIP-8<span class="accent">.zig</span></h1>
       <nav>
         <a href="#cartridges">Cartridges</a>
+        <!-- Opens the machine settings of the program in the slot, so it waits for
+             one: until then it is marked unavailable rather than disabled, so the
+             tooltip under it can say why on hover, focus and tap. -->
+        <span class="tip-anchor">
+          <button type="button" class="nav-button" id="machine-button" aria-disabled="true" aria-describedby="machine-tip">Machine</button>
+          <span class="tooltip" id="machine-tip" role="tooltip">Pick a cartridge first, or load a program.</span>
+        </span>
         <button type="button" class="nav-button" id="theme-toggle">Dark theme</button>
       </nav>
     </header>
@@ -139,6 +146,59 @@
         Each one runs with the quirks its archive entry declares and, on XO-CHIP, in its colours; the archive has many more, which load from disk too.
       </p>
     </section>
+
+    <!-- The machine settings of the program in the slot, over the page. main.js
+         opens it from the Machine button, pauses the program while it is open
+         and fills the behaviour and colour lists. -->
+    <dialog class="machine-dialog" id="machine-dialog" aria-labelledby="machine-title">
+      <form method="dialog" class="machine-form">
+        <div class="dialog-head">
+          <div class="dialog-title">
+            <h2 id="machine-title">Machine</h2>
+            <p id="machine-for">For the program in the slot, kept for it in this browser.</p>
+          </div>
+          <button type="submit" class="dialog-close" aria-label="Close">
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" shape-rendering="crispEdges">
+              <path d="M2 2h2v2h-2zM4 4h2v2h-2zM6 6h4v4h-4zM10 4h2v2h-2zM12 2h2v2h-2zM4 10h2v2h-2zM2 12h2v2h-2zM10 10h2v2h-2zM12 12h2v2h-2z" fill="currentColor"/>
+            </svg>
+          </button>
+        </div>
+
+        <section class="dialog-section" aria-labelledby="platform-title">
+          <h3 class="dialog-label" id="platform-title">Platform</h3>
+          <p id="machine-platform"></p>
+        </section>
+
+        <div class="dialog-columns">
+          <section class="dialog-section">
+            <label class="dialog-label" for="behaviour">Behaviour</label>
+            <select id="behaviour" aria-describedby="behaviour-about"></select>
+            <p class="dialog-note" id="behaviour-about"></p>
+            <details>
+              <summary>The settings behind it</summary>
+              <div class="quirk-list" id="quirk-list"></div>
+            </details>
+            <p class="dialog-note" id="behaviour-note" hidden>The program runs this way from its next start.</p>
+          </section>
+          <fieldset class="dialog-section">
+            <legend class="dialog-label">Colours</legend>
+            <div class="colour-list">
+              <label><input type="color" data-color="0">Background</label>
+              <label><input type="color" data-color="1">Plane 1</label>
+              <label><input type="color" data-color="2">Plane 2</label>
+              <label><input type="color" data-color="3">Both planes</label>
+            </div>
+            <p class="dialog-note">CHIP-8 and SUPER-CHIP draw in the first two.</p>
+          </fieldset>
+        </div>
+
+        <div class="dialog-buttons">
+          <button type="button" class="pixel-button dialog-primary" id="machine-restart">Restart with these</button>
+          <button type="submit" class="pixel-button">Close and resume</button>
+          <button type="button" class="pixel-button" id="machine-defaults">Restore defaults</button>
+        </div>
+      </form>
+    </dialog>
 
     <footer class="footer">
       <span>A CHIP-8 emulator written in Zig, with a terminal UI.</span>

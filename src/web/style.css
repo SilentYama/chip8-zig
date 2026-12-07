@@ -163,8 +163,61 @@ h1 {
 
 /* `.masthead nav a` outranks the plain `a:hover`, so its hover is restated. */
 .masthead nav a:hover,
-.nav-button:hover {
+.nav-button:hover:not([aria-disabled="true"]) {
   color: var(--link-hover);
+}
+
+/* As wide as "Light theme", the longer of its two names, padding included,
+   so switching the theme never moves the links beside it. Its text keeps to
+   the side the links are lined up on: the left when they go under the name,
+   the page's right edge when the header fits on one row, from about 672px. */
+#theme-toggle {
+  min-width: calc(11ch + 12px);
+  text-align: left;
+}
+
+@media (min-width: 680px) {
+  #theme-toggle {
+    text-align: right;
+  }
+}
+
+/* Machine waits for a program in the slot. */
+.nav-button[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* A tooltip under a header control, saying what the control waits for:
+   main.js shows it on hover, on focus and for a moment after a tap. */
+.tip-anchor {
+  position: relative;
+  display: inline-flex;
+}
+
+.tooltip {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 1;
+  width: max-content;
+  max-width: 240px;
+  padding: 8px 10px;
+  background: var(--ink);
+  box-shadow:
+    3px 0 0 0 var(--cap),
+    -3px 0 0 0 var(--cap),
+    0 3px 0 0 var(--cap),
+    0 -3px 0 0 var(--cap);
+  color: var(--cap);
+  font-size: 18px;
+  line-height: 1.2;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.tooltip[data-shown] {
+  visibility: visible;
 }
 
 /* Console */
@@ -746,6 +799,205 @@ h3 {
   width: 1px;
   height: 1px;
   opacity: 0;
+}
+
+/* Machine dialog: a panel of the console's ink, outlined in its cream, over
+   the page, which darkens behind it. */
+
+.machine-dialog {
+  width: min(760px, calc(100% - 48px));
+  max-height: calc(100% - 48px);
+  padding: 26px 28px 28px;
+  overflow: auto;
+  border: 0;
+  background: var(--ink);
+  box-shadow:
+    6px 0 0 0 var(--cap),
+    -6px 0 0 0 var(--cap),
+    0 6px 0 0 var(--cap),
+    0 -6px 0 0 var(--cap);
+  color: var(--cap);
+  font-family: var(--text-font);
+  font-size: 22px;
+  line-height: 1.25;
+}
+
+.machine-dialog::backdrop {
+  background: rgb(12 10 16 / 74%);
+}
+
+/* On the dark panel the usual outline, in the text colour, would not show in the light theme. */
+.machine-dialog :focus-visible {
+  outline-color: var(--pixel);
+}
+
+.machine-form {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+}
+
+.dialog-head {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.dialog-title {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dialog-title p,
+.dialog-section p {
+  margin: 0;
+  color: var(--bezel-text);
+}
+
+.dialog-close {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: var(--cap);
+  box-shadow: 0 4px 0 0 #000000;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.dialog-columns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 26px 40px;
+}
+
+.dialog-columns > :first-child {
+  flex: 1 1 320px;
+}
+
+.dialog-columns > :last-child {
+  flex: 1 1 240px;
+}
+
+.dialog-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.dialog-label {
+  margin: 0;
+  padding: 0;
+  color: var(--bezel-text);
+  font-family: var(--pixel-font);
+  font-size: 9px;
+  text-transform: uppercase;
+}
+
+/* A fieldset's legend takes no part in the gap, so it brings its own. */
+legend.dialog-label {
+  margin-bottom: 12px;
+}
+
+.dialog-section select {
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 8px 12px;
+  border: 0;
+  background: var(--cap);
+  color: var(--ink);
+  font-family: var(--text-font);
+  font-size: 22px;
+}
+
+.dialog-section details {
+  color: var(--bezel-text);
+}
+
+.dialog-section summary {
+  cursor: pointer;
+}
+
+.quirk-list,
+.colour-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 18px;
+  color: var(--cap);
+  font-size: 20px;
+}
+
+.quirk-list {
+  margin-top: 10px;
+}
+
+.colour-list {
+  gap: 10px 16px;
+}
+
+.quirk-list label,
+.colour-list label {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.quirk-list input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--pixel);
+}
+
+.colour-list input {
+  flex: none;
+  width: 36px;
+  height: 28px;
+  padding: 0;
+  border: 2px solid var(--light-off);
+  background: none;
+  cursor: pointer;
+}
+
+.dialog-note {
+  font-size: 20px;
+}
+
+.dialog-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+/* The console's buttons sit on its ink as a shadow, which the panel is made of. */
+.dialog-buttons .pixel-button {
+  box-shadow: 0 6px 0 0 #000000;
+}
+
+.dialog-buttons .pixel-button:active {
+  box-shadow: 0 2px 0 0 #000000;
+}
+
+.dialog-primary {
+  background: var(--pixel);
+}
+
+@media (max-width: 520px) {
+  .quirk-list,
+  .colour-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* Footer */
