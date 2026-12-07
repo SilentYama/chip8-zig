@@ -99,6 +99,16 @@ a:hover {
   padding: 40px 24px 56px;
 }
 
+/* Quick clicks on the controls, the keys or the cartridges would otherwise
+   select the text around them. The prose (status line, notes, footer) stays
+   selectable, to copy a message or a name from it. */
+.masthead,
+.console,
+.cartridge-grid {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
 /* Header */
 
 .masthead {
@@ -222,6 +232,12 @@ h1 {
 .screen {
   position: relative;
   background: var(--screen);
+}
+
+/* The screen holds the keyboard while a program plays. On the dark bezel the
+   usual outline, in the text colour, would not show in the light theme. */
+.screen:focus-visible {
+  outline-color: var(--pixel);
 }
 
 #screen {

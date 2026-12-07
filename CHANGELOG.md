@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.6.4] - 2026-12-07
+
+### Changed
+
+- **Text selection on the page** - quick clicks on the console, the keypad or the cartridges no longer select the text around them.
+
+### Fixed
+
+- **Keys in play** - while a program runs, Space, the arrows, Page Up and Down, Home and End no longer scroll the page away from the console.
+- **Cartridge restarts** - Space or Enter after clicking a cartridge or a console button no longer presses it again, so the game no longer restarts or pauses by itself.
+
 ## [0.6.3] - 2026-12-07
 
 ### Added

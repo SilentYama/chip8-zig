@@ -127,8 +127,13 @@ const STOP_REASONS = {
   4: "returns from a subroutine, but none was called",
 };
 
+/** Keys the browser scrolls the page with. While a program plays and has the keyboard, they do nothing. */
+const SCROLL_KEYS = new Set([" ", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "PageUp", "PageDown", "Home", "End"]);
+
 const root = document.documentElement;
 const canvas = document.getElementById("screen");
+/** The focusable box around the canvas: the element that holds the keyboard while a program plays. */
+const screenArea = document.getElementById("screen-area");
 const keypadElement = document.getElementById("keypad");
 const fileInput = document.getElementById("rom-file");
 const runButton = document.getElementById("run");
@@ -345,7 +350,17 @@ function wireControls() {
       changeSpeed(-1);
     } else if (event.key === "+" || event.key === "=") {
       changeSpeed(1);
+    } else if (running && SCROLL_KEYS.has(event.key) && programHasKeyboard()) {
+      // A stray Space or arrow in play must not scroll the console away.
+      event.preventDefault();
     }
+  });
+  // A button clicked with the pointer keeps the focus, so Space or Enter
+  // would press it again: restart the cartridge, pause the program. The
+  // focus goes back to the screen instead. A button pressed from the
+  // keyboard (detail 0) keeps it, so keyboard users stay where they are.
+  document.addEventListener("click", (event) => {
+    if (program && event.detail > 0 && event.target.closest("button")) focusScreen();
   });
   window.addEventListener("keyup", (event) => {
     const key = keysByCode.get(event.code);
@@ -382,6 +397,19 @@ function loadProgram(name, bytes, cartridge = null) {
   stopped = false;
   resetButton.disabled = false;
   setRunning(true);
+  focusScreen();
+}
+
+/** Gives the screen the keyboard focus, so keys go to the program and not to the last button used. */
+function focusScreen() {
+  // Whoever started the program decides what to scroll into view.
+  screenArea.focus({ preventScroll: true });
+}
+
+/** Whether keys belong to the program: the screen has the focus, or nothing does. */
+function programHasKeyboard() {
+  const focused = document.activeElement;
+  return focused === screenArea || focused === document.body || focused === null;
 }
 
 /** Starts or pauses the frames, and shows it on the Run button, the power light and the status line. */
