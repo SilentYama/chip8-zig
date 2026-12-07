@@ -32,6 +32,10 @@
   --light-off: #5c5249;
   --screen: #2e1d0f;
   --pixel: #ffbf47;
+  /* XO-CHIP's other two colours: a pixel on the second plane in the shell's
+     orange, one on both planes in the keycaps' cream. */
+  --plane-2: #ff5a36;
+  --plane-both: #efe6d2;
   --cap: #efe6d2;
 
   --pixel-font: "Press Start 2P", ui-monospace, monospace;

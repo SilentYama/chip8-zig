@@ -87,15 +87,17 @@ export fn setKey(key: u32, pressed: bool) void {
     machine.setKey(@intCast(key), pressed);
 }
 
-/// Address of the screen: `screenWidth() * screenHeight()` bytes, row by row
-/// from the top left corner, 1 for a lit pixel and 0 for an unlit one. It
-/// holds hires pixels, so a lores picture shows each of its pixels as 2x2.
-export fn screen() [*]const u8 {
-    // A bool is one byte holding 0 or 1, so the display reads as bytes.
+/// Address of the screen's plane `index`, 0 or 1: `screenWidth() *
+/// screenHeight()` bytes, row by row from the top left corner, 1 where the
+/// plane is lit and 0 elsewhere. A pixel's colour is its byte in the first
+/// plane plus twice its byte in the second. The planes hold hires pixels, so
+/// a lores picture shows each of its pixels as 2x2.
+export fn plane(index: u32) [*]const u8 {
+    // A bool is one byte holding 0 or 1, so a plane reads as bytes.
     comptime {
-        if (@sizeOf(bool) != 1) @compileError("the screen export needs one byte per pixel");
+        if (@sizeOf(bool) != 1) @compileError("the plane export needs one byte per pixel");
     }
-    return @ptrCast(&machine.display);
+    return @ptrCast(&machine.planes[index & 1]);
 }
 
 /// Width of the screen in hires pixels, 128; the canvas in index.html is as wide.

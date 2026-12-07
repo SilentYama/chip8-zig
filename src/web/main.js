@@ -179,9 +179,16 @@ let audio = null;
 
 const context = canvas.getContext("2d");
 const image = context.createImageData(canvas.width, canvas.height);
-/** The screen's lit and unlit colours as [r, g, b], read from the theme's CSS. */
-let litColor = [0, 0, 0];
-let unlitColor = [0, 0, 0];
+/**
+ * The screen's four colours as [r, g, b], by a pixel's colour number (its
+ * first plane's bit plus twice its second's), read from the theme's CSS.
+ */
+let palette = [
+  [0, 0, 0],
+  [0, 0, 0],
+  [0, 0, 0],
+  [0, 0, 0],
+];
 
 buildKeypad();
 wireTheme();
@@ -324,8 +331,7 @@ function wireTheme() {
 function showTheme() {
   themeButton.textContent = root.dataset.theme === "dark" ? "Light theme" : "Dark theme";
   const style = getComputedStyle(root);
-  litColor = hexToRgb(style.getPropertyValue("--pixel"));
-  unlitColor = hexToRgb(style.getPropertyValue("--screen"));
+  palette = ["--screen", "--pixel", "--plane-2", "--plane-both"].map((name) => hexToRgb(style.getPropertyValue(name)));
 }
 
 /** "#rrggbb" to [r, g, b]. */
@@ -546,11 +552,12 @@ function runFrame() {
 function draw() {
   const width = chip8.screenWidth();
   const height = chip8.screenHeight();
-  // A fresh view each frame: a view of the module's memory goes stale if the memory ever grows.
-  const pixels = new Uint8Array(chip8.memory.buffer, chip8.screen(), width * height);
+  // Fresh views each frame: a view of the module's memory goes stale if the memory ever grows.
+  const first = new Uint8Array(chip8.memory.buffer, chip8.plane(0), width * height);
+  const second = new Uint8Array(chip8.memory.buffer, chip8.plane(1), width * height);
   const data = image.data;
-  for (let i = 0; i < pixels.length; i++) {
-    const color = pixels[i] ? litColor : unlitColor;
+  for (let i = 0; i < first.length; i++) {
+    const color = palette[first[i] | (second[i] << 1)];
     data[i * 4] = color[0];
     data[i * 4 + 1] = color[1];
     data[i * 4 + 2] = color[2];

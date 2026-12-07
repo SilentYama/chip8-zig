@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-07
+
+### Added
+
+- **XO-CHIP colours** - programs draw on two planes in four colours (FN01), clear and scroll each plane on its own, and scroll up with 00DN; the terminal and the page show all four colours.
+
 ## [0.9.0] - 2026-12-07
 
 ### Added

@@ -355,8 +355,11 @@ fn runFrames(machine: *chip8.Machine, frames: usize) !void {
     }
 }
 
+/// Checks that the first plane shows `expected` and the second, which the
+/// program never draws on, is empty.
 fn expectScreen(machine: *const chip8.Machine, expected: Screen) !void {
-    try testing.expectEqualSlices(bool, @as(*const [width * height]bool, @ptrCast(&expected)), &machine.display);
+    try testing.expectEqualSlices(bool, @as(*const [width * height]bool, @ptrCast(&expected)), &machine.planes[0]);
+    try testing.expect(std.mem.allEqual(bool, &machine.planes[1], false));
 }
 
 test "the program draws the title over rays, then blinks the message in and out" {

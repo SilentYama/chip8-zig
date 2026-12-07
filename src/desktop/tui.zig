@@ -40,8 +40,15 @@ const max_lag: Io.Duration = .fromMilliseconds(250);
 const min_speed = 1;
 const max_speed = 1000;
 
-const lit_color: vaxis.Color = .{ .rgb = .{ 0xE8, 0xE8, 0xE8 } };
-const unlit_color: vaxis.Color = .{ .rgb = .{ 0x18, 0x18, 0x18 } };
+/// The screen's colours, by a pixel's `Machine.color`: dark for the
+/// background and light for the first plane, all CHIP-8 and SUPER-CHIP use,
+/// then XO-CHIP's second plane in orange and both planes in amber.
+const palette = [4]vaxis.Color{
+    .{ .rgb = .{ 0x18, 0x18, 0x18 } },
+    .{ .rgb = .{ 0xE8, 0xE8, 0xE8 } },
+    .{ .rgb = .{ 0xFF, 0x5A, 0x36 } },
+    .{ .rgb = .{ 0xFF, 0xBF, 0x47 } },
+};
 
 /// Lines of status text under the screen.
 const status_rows = 2;
@@ -295,14 +302,10 @@ fn drawScreen(win: vaxis.Window, machine: *const Machine, size: Size) void {
             win.writeCell(@intCast(column), @intCast(row), .{
                 .char = .{ .grapheme = "▀", .width = 1 },
                 .style = .{
-                    .fg = pixelColor(machine.pixel(column * scale, 2 * row * scale)),
-                    .bg = pixelColor(machine.pixel(column * scale, (2 * row + 1) * scale)),
+                    .fg = palette[machine.color(column * scale, 2 * row * scale)],
+                    .bg = palette[machine.color(column * scale, (2 * row + 1) * scale)],
                 },
             });
         }
     }
-}
-
-fn pixelColor(lit: bool) vaxis.Color {
-    return if (lit) lit_color else unlit_color;
 }

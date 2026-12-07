@@ -8,10 +8,11 @@ The same core also builds to WebAssembly, for a browser page.
 - Terminal UI - a full-screen terminal program built on [libvaxis](https://github.com/rockorager/libvaxis), with adjustable speed and a headless mode for scripts.
 - Classic CHIP-8 - every original instruction except 0NNN, which called the COSMAC VIP's own machine code, with quirk profiles for the COSMAC VIP, Octo and SUPER-CHIP, so a CHIP-8 program behaves as it did on the interpreter it was written for.
 - SUPER-CHIP - the 128x64 hires mode, scrolling, 16x16 sprites and the big font, as modern interpreters run them or as SUPER-CHIP 1.1 did on the HP 48, and the flag registers where games keep their high scores, saved between runs.
+- XO-CHIP - 64 KB of memory and two bit planes that make four colours.
 - Tested - [Timendus' CHIP-8 test suite](https://github.com/Timendus/chip8-test-suite) runs in `zig build test`, every final screen compared with a reference.
 - Browser demo - the core in WebAssembly, in a pixel-art page with a light and a dark theme and nine free games.
 
-XO-CHIP programs do not run yet; `ROADMAP.md` has what comes next.
+XO-CHIP's sound patterns (F002, FX3A) do not play yet, and a program that uses them stops there; `ROADMAP.md` has what comes next.
 
 CHIP-8 is a small virtual machine from the 1970s, made so that games could be written once and run on the hobby computers of the time, starting with the COSMAC VIP.
 It has 4 KiB of memory, 16 registers, a 64x32 monochrome screen and a 16-key hexadecimal keypad, which makes it the usual first step into emulation.
@@ -69,7 +70,7 @@ Browsers do not run WebAssembly in a page opened as a file, so serve that folder
 
 The page offers nine games as cartridges, CC0 programs from the [CHIP-8 Archive](https://johnearnest.github.io/chip8Archive/) listed in `src/web/cartridges/README.md`, and loads any other program from disk.
 Until one is picked, the console runs its attract screen, a hires CHIP-8 program of its own that `src/web/attract.zig` builds from readable instructions and pixel-art glyphs.
-The archive has many more games, which load from disk too: the ones made for CHIP-8 and SUPER-CHIP run here, those for XO-CHIP do not yet.
+The archive has many more games, which load from disk too: the ones made for CHIP-8 and SUPER-CHIP run here, and those for XO-CHIP that make no sound patterns, in four colours of the page's own.
 Each cartridge runs with the quirks its archive entry declares, and a program loaded from disk with Octo's.
 Programs play with the same keys as the terminal, or with the keypad on the page.
 The buzzer is a real tone there, lasting as long as the program asks.

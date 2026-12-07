@@ -109,11 +109,18 @@ sp: u8,
 delay_timer: u8,
 /// Counts down at 60 Hz while above zero; the buzzer sounds until it hits zero.
 sound_timer: u8,
-/// The screen in hires pixels, row by row from the top left corner, one bool
-/// per pixel (true when lit). Each pixel of the 64x32 lores picture is a 2x2
-/// block here, as on the HP 48's screen, so one buffer serves both modes and
-/// a half-pixel scroll (`Quirks.half_pixel_scroll`) has pixels to move.
-display: [hires_width * hires_height]bool,
+/// The screen as two bit planes, each in hires pixels, row by row from the
+/// top left corner, one bool per pixel. CHIP-8 and SUPER-CHIP draw on the
+/// first plane alone, so their pixels are lit or dark; XO-CHIP draws on
+/// either plane or both, and a pixel's two bits make one of four colours
+/// (`color`). Each pixel of the 64x32 lores picture is a 2x2 block here, as
+/// on the HP 48's screen, so the planes serve both modes and a half-pixel
+/// scroll (`Quirks.half_pixel_scroll`) has pixels to move.
+planes: [2][hires_width * hires_height]bool,
+/// The planes that drawing, clearing and scrolling act on, a bit each: bit 0
+/// for the first plane, bit 1 for the second. XO-CHIP's FN01 sets it; it
+/// starts at the first plane alone, the only one CHIP-8 and SUPER-CHIP know.
+selected_planes: u2,
 /// Whether the screen is in SUPER-CHIP's hires mode, 128x64, rather than
 /// lores, CHIP-8's 64x32. 00FF and 00FE switch it.
 hires: bool,
@@ -154,7 +161,8 @@ pub fn init(seed: u64, quirks: Quirks) Machine {
         .sp = 0,
         .delay_timer = 0,
         .sound_timer = 0,
-        .display = @splat(false),
+        .planes = @splat(@splat(false)),
+        .selected_planes = 0b01,
         .hires = false,
         .flags = @splat(0),
         .flags_saved = false,
@@ -217,24 +225,32 @@ pub fn isBeeping(self: *const Machine) bool {
     return self.sound_timer > 0;
 }
 
-/// Whether the hires pixel at column `x`, row `y` is lit.
+/// The colour of the hires pixel at column `x`, row `y`: bit 0 is its bit in
+/// the first plane and bit 1 its bit in the second. 0 is the background, and
+/// 1 the one other colour CHIP-8 and SUPER-CHIP draw in.
+pub fn color(self: *const Machine, x: usize, y: usize) u2 {
+    const index = y * hires_width + x;
+    return @as(u2, @intFromBool(self.planes[1][index])) << 1 | @intFromBool(self.planes[0][index]);
+}
+
+/// Whether the hires pixel at column `x`, row `y` is lit, on either plane.
 pub fn pixel(self: *const Machine, x: usize, y: usize) bool {
-    return self.display[y * hires_width + x];
+    return self.color(x, y) != 0;
 }
 
 /// Whether the screen can be shown at 64x32 with nothing lost: the machine is
-/// in lores, and every 2x2 block of hires pixels is all lit or all dark, as
-/// lores drawing leaves it; a half-pixel scroll can split them. A frontend
-/// short of room, or a text dump of the screen, can then show the lores
-/// picture, in which pixel (x, y) is `pixel(2 * x, 2 * y)`.
+/// in lores, and every 2x2 block of hires pixels is of one colour, as lores
+/// drawing leaves it; a half-pixel scroll can split them. A frontend short of
+/// room, or a text dump of the screen, can then show the lores picture, in
+/// which pixel (x, y) has `color(2 * x, 2 * y)`.
 pub fn fitsLores(self: *const Machine) bool {
     if (self.hires) return false;
     for (0..lores_height) |y| {
         for (0..lores_width) |x| {
-            const lit = self.pixel(2 * x, 2 * y);
-            if (self.pixel(2 * x + 1, 2 * y) != lit) return false;
-            if (self.pixel(2 * x, 2 * y + 1) != lit) return false;
-            if (self.pixel(2 * x + 1, 2 * y + 1) != lit) return false;
+            const block = self.color(2 * x, 2 * y);
+            if (self.color(2 * x + 1, 2 * y) != block) return false;
+            if (self.color(2 * x, 2 * y + 1) != block) return false;
+            if (self.color(2 * x + 1, 2 * y + 1) != block) return false;
         }
     }
     return true;
@@ -255,10 +271,12 @@ fn execute(self: *Machine, instruction: Instruction) StepError!void {
     switch (instruction.group) {
         // The 0 group is told apart by the whole word, not by its first nibble alone.
         0x0 => switch (instruction.raw()) {
-            // 00CN scrolls the picture down N pixels (SUPER-CHIP).
-            0x00C0...0x00CF => self.scrollDown(instruction.n),
-            // 00E0 clears the screen.
-            0x00E0 => self.display = @splat(false),
+            // 00CN scrolls the picture down N pixels (SUPER-CHIP), 00DN up
+            // (XO-CHIP).
+            0x00C0...0x00CF => self.scrollVertically(instruction.n, .down),
+            0x00D0...0x00DF => self.scrollVertically(instruction.n, .up),
+            // 00E0 clears the screen: the selected planes of it.
+            0x00E0 => self.clearSelectedPlanes(),
             // 00EE returns from a subroutine.
             0x00EE => try self.returnFromSubroutine(),
             // 00FB and 00FC scroll the picture 4 pixels right and left (SUPER-CHIP).
@@ -433,6 +451,9 @@ fn miscellaneous(self: *Machine, instruction: Instruction) StepError!void {
             self.i = self.wordAt(self.pc);
             self.pc +%= 2;
         },
+        // FN01 selects the planes that drawing, clearing and scrolling act
+        // on, by the bits of N (XO-CHIP). Bits past the second are ignored.
+        0x01 => self.selected_planes = @truncate(x),
         // FX1E adds VX to I and leaves VF alone. I is 16 bits wide, so the
         // sum wraps at 16 bits, the end of memory.
         0x1E => self.i +%= self.v[x],
@@ -535,6 +556,10 @@ fn registerRange(self: *Machine, x: u4, y: u4, direction: enum { save, load }) v
 /// Coordinates are pixels of the current mode: 128x64 in hires, 64x32 in
 /// lores, where each pixel is a 2x2 block of the screen.
 ///
+/// The sprite goes on each selected plane (`selected_planes`). With both
+/// selected, the second plane's sprite follows the first's in memory, so one
+/// draw paints in all four colours; VF reports a pixel erased on either.
+///
 /// With the `display_wait` quirk, a draw in lores waits for a new display
 /// frame when one sprite has already been drawn in this one: like FX0A, the
 /// instruction moves `pc` back onto itself and runs again at the next step.
@@ -560,104 +585,137 @@ fn draw(self: *Machine, instruction: Instruction) void {
     const columns: usize = if (big and (self.hires or !self.quirks.lores_dxy0_8x16)) 16 else 8;
     const bytes_per_row = columns / 8;
 
-    var erased = false;
-    // Rows that erased a pixel or fell off the bottom edge, which is what VF
-    // counts with the `hires_vf_counts_rows` quirk.
-    var rows_hit: u8 = 0;
-    for (0..rows) |row| {
-        // Rows past the bottom edge come back at the top with the
-        // `wrap_sprites` quirk, and are cut off without it. A sprite is at
-        // most 16 rows tall and 16 pixels wide, so one subtraction brings any
-        // row or column back on screen.
-        var y = top + row;
-        if (y >= height) {
-            if (!self.quirks.wrap_sprites) {
-                rows_hit += @intCast(rows - row);
-                break;
-            }
-            y -= height;
-        }
-
-        var row_erased = false;
-        for (0..columns) |column| {
-            var x = left + column;
-            if (x >= width) {
-                if (!self.quirks.wrap_sprites) break;
-                x -= width;
+    // Rows that erased a pixel, on either plane, and rows cut off at the
+    // bottom edge: VF counts both with the `hires_vf_counts_rows` quirk.
+    var rows_erased: [16]bool = @splat(false);
+    var rows_cut: usize = 0;
+    // Where the sprite for the next plane drawn starts, past I.
+    var sprite_offset: usize = 0;
+    for (0..self.planes.len) |plane| {
+        if (!self.isSelected(plane)) continue;
+        for (0..rows) |row| {
+            // Rows past the bottom edge come back at the top with the
+            // `wrap_sprites` quirk, and are cut off without it. A sprite is
+            // at most 16 rows tall and 16 pixels wide, so one subtraction
+            // brings any row or column back on screen.
+            var y = top + row;
+            if (y >= height) {
+                if (!self.quirks.wrap_sprites) {
+                    rows_cut = rows - row;
+                    break;
+                }
+                y -= height;
             }
 
-            // Bit 7 of the row's first byte is column 0, bit 0 of its second
-            // byte column 15.
-            const byte = self.byteAtI(row * bytes_per_row + column / 8).*;
-            const bit = @as(u8, 0x80) >> @intCast(column % 8);
-            if (byte & bit == 0) continue;
+            for (0..columns) |column| {
+                var x = left + column;
+                if (x >= width) {
+                    if (!self.quirks.wrap_sprites) break;
+                    x -= width;
+                }
 
-            if (self.flipPixel(x, y)) row_erased = true;
+                // Bit 7 of the row's first byte is column 0, bit 0 of its
+                // second byte column 15.
+                const byte = self.byteAtI(sprite_offset + row * bytes_per_row + column / 8).*;
+                const bit = @as(u8, 0x80) >> @intCast(column % 8);
+                if (byte & bit == 0) continue;
+
+                if (self.flipPixel(plane, x, y)) rows_erased[row] = true;
+            }
         }
-        if (row_erased) {
-            erased = true;
-            rows_hit += 1;
-        }
+        sprite_offset += rows * bytes_per_row;
     }
-    self.v[0xF] = if (self.hires and self.quirks.hires_vf_counts_rows) rows_hit else @intFromBool(erased);
+
+    const erased = std.mem.countScalar(bool, &rows_erased, true);
+    self.v[0xF] = if (self.hires and self.quirks.hires_vf_counts_rows)
+        @intCast(erased + rows_cut)
+    else
+        @intFromBool(erased > 0);
 }
 
-/// Flips the pixel at column `x`, row `y` of the current mode and returns
-/// whether it was lit. In hires that is one pixel of the screen. In lores it
-/// is a 2x2 block, each of whose pixels flips on its own; the block counts as
-/// lit if any of them was, which is what the HP 48 did once a half-pixel
-/// scroll had split a block.
-fn flipPixel(self: *Machine, x: usize, y: usize) bool {
-    if (self.hires) return self.flipHiresPixel(x, y);
+/// Whether `plane` (0 or 1) is among the selected ones.
+fn isSelected(self: *const Machine, plane: usize) bool {
+    return self.selected_planes & (@as(u2, 1) << @intCast(plane)) != 0;
+}
+
+/// Flips the pixel at column `x`, row `y` of the current mode on `plane` and
+/// returns whether it was lit there. In hires that is one pixel of the
+/// screen. In lores it is a 2x2 block, each of whose pixels flips on its
+/// own; the block counts as lit if any of them was, which is what the HP 48
+/// did once a half-pixel scroll had split a block.
+fn flipPixel(self: *Machine, plane: usize, x: usize, y: usize) bool {
+    if (self.hires) return self.flipHiresPixel(plane, x, y);
     var was_lit = false;
     for (0..2) |dy| {
         for (0..2) |dx| {
-            if (self.flipHiresPixel(2 * x + dx, 2 * y + dy)) was_lit = true;
+            if (self.flipHiresPixel(plane, 2 * x + dx, 2 * y + dy)) was_lit = true;
         }
     }
     return was_lit;
 }
 
-/// Flips the hires pixel at column `x`, row `y` and returns whether it was lit.
-fn flipHiresPixel(self: *Machine, x: usize, y: usize) bool {
-    const lit = &self.display[y * hires_width + x];
+/// Flips the hires pixel at column `x`, row `y` on `plane` and returns
+/// whether it was lit there.
+fn flipHiresPixel(self: *Machine, plane: usize, x: usize, y: usize) bool {
+    const lit = &self.planes[plane][y * hires_width + x];
     const was_lit = lit.*;
     lit.* = !was_lit;
     return was_lit;
 }
 
+/// 00E0: clears the selected planes, and leaves the others as they are.
+fn clearSelectedPlanes(self: *Machine) void {
+    for (&self.planes, 0..) |*plane, index| {
+        if (self.isSelected(index)) plane.* = @splat(false);
+    }
+}
+
 /// 00FE and 00FF: switches to lores or to hires, and with the
-/// `mode_switch_clears` quirk clears the screen. Without it the picture stays
-/// as it is, and the next draws land on it at the new mode's scale.
+/// `mode_switch_clears` quirk clears the screen, both planes of it. Without
+/// it the picture stays as it is, and the next draws land on it at the new
+/// mode's scale.
 fn setMode(self: *Machine, hires: bool) void {
     self.hires = hires;
-    if (self.quirks.mode_switch_clears) self.display = @splat(false);
+    if (self.quirks.mode_switch_clears) self.planes = @splat(@splat(false));
 }
 
-/// 00CN: moves the picture down `pixels` pixels; the rows that come in at
-/// the top are dark.
-fn scrollDown(self: *Machine, pixels: u4) void {
+/// 00CN and 00DN: move the picture on the selected planes down or up
+/// `pixels` pixels; the rows that come in at the edge are dark.
+fn scrollVertically(self: *Machine, pixels: u4, direction: enum { up, down }) void {
     const shift = self.scrollDistance(pixels) * hires_width;
-    const screen = &self.display;
-    @memmove(screen[shift..], screen[0 .. screen.len - shift]);
-    @memset(screen[0..shift], false);
+    for (&self.planes, 0..) |*plane, index| {
+        if (!self.isSelected(index)) continue;
+        switch (direction) {
+            .down => {
+                @memmove(plane[shift..], plane[0 .. plane.len - shift]);
+                @memset(plane[0..shift], false);
+            },
+            .up => {
+                @memmove(plane[0 .. plane.len - shift], plane[shift..]);
+                @memset(plane[plane.len - shift ..], false);
+            },
+        }
+    }
 }
 
-/// 00FB and 00FC: move the picture 4 pixels right or left; the columns that
-/// come in at the side are dark.
+/// 00FB and 00FC: move the picture on the selected planes 4 pixels right or
+/// left; the columns that come in at the side are dark.
 fn scrollSideways(self: *Machine, direction: enum { left, right }) void {
     const shift = self.scrollDistance(4);
-    for (0..hires_height) |y| {
-        const row = self.display[y * hires_width ..][0..hires_width];
-        switch (direction) {
-            .right => {
-                @memmove(row[shift..], row[0 .. hires_width - shift]);
-                @memset(row[0..shift], false);
-            },
-            .left => {
-                @memmove(row[0 .. hires_width - shift], row[shift..]);
-                @memset(row[hires_width - shift ..], false);
-            },
+    for (&self.planes, 0..) |*plane, index| {
+        if (!self.isSelected(index)) continue;
+        for (0..hires_height) |y| {
+            const row = plane[y * hires_width ..][0..hires_width];
+            switch (direction) {
+                .right => {
+                    @memmove(row[shift..], row[0 .. hires_width - shift]);
+                    @memset(row[0..shift], false);
+                },
+                .left => {
+                    @memmove(row[0 .. hires_width - shift], row[shift..]);
+                    @memset(row[hires_width - shift ..], false);
+                },
+            }
         }
     }
 }
@@ -763,18 +821,19 @@ fn loresPixel(machine: *const Machine, x: usize, y: usize) bool {
     return machine.pixel(2 * x, 2 * y);
 }
 
-/// How many lores pixels are lit, for a screen that fits lores.
+/// How many lores pixels are lit on the first plane, for a screen that fits
+/// lores.
 fn litLoresPixels(machine: *const Machine) usize {
-    return std.mem.countScalar(bool, &machine.display, true) / 4;
+    return std.mem.countScalar(bool, &machine.planes[0], true) / 4;
 }
 
 test "00E0 clears the screen" {
     var machine: Machine = .init(0, .cosmac_vip);
     try machine.loadRom(&.{ 0x00, 0xE0 });
-    machine.display[0] = true;
-    machine.display[machine.display.len - 1] = true;
+    machine.planes[0][0] = true;
+    machine.planes[0][machine.planes[0].len - 1] = true;
     try machine.step();
-    try testing.expect(std.mem.allEqual(bool, &machine.display, false));
+    try testing.expect(std.mem.allEqual(bool, &machine.planes[0], false));
 }
 
 test "1NNN jumps to NNN" {
@@ -836,19 +895,19 @@ test "a lores pixel is a 2x2 block of hires pixels" {
     for (2..4) |y| {
         for (2..4) |x| try testing.expect(machine.pixel(x, y));
     }
-    try testing.expectEqual(@as(usize, 4), std.mem.countScalar(bool, &machine.display, true));
+    try testing.expectEqual(@as(usize, 4), std.mem.countScalar(bool, &machine.planes[0], true));
 }
 
 test "fitsLores is false once a 2x2 block is split" {
     var machine: Machine = .init(0, .cosmac_vip);
     try testing.expect(machine.fitsLores());
-    machine.display[0] = true;
+    machine.planes[0][0] = true;
     try testing.expect(!machine.fitsLores());
 }
 
 test "DXYN erases a sprite drawn twice and sets VF" {
     const machine = try testRun(&sprite_test_program, 6);
-    try testing.expect(std.mem.allEqual(bool, &machine.display, false));
+    try testing.expect(std.mem.allEqual(bool, &machine.planes[0], false));
     try testing.expectEqual(@as(u8, 1), machine.v[0xF]);
 }
 
@@ -1224,7 +1283,7 @@ test "display_wait holds a second draw until the next frame" {
     machine.tickTimers();
     try machine.step();
     try testing.expectEqual(@as(u12, 0x20C), machine.pc);
-    try testing.expect(std.mem.allEqual(bool, &machine.display, false));
+    try testing.expect(std.mem.allEqual(bool, &machine.planes[0], false));
 }
 
 test "display_wait never holds a draw in hires" {
@@ -1250,29 +1309,29 @@ test "00FF switches to hires and 00FE back to lores, each clearing the screen" {
         0x00, 0xFE, // 0x208: lores
         0x80, // 0x20A: one pixel, in column 0
     });
-    machine.display[0] = true;
+    machine.planes[0][0] = true;
     try machine.step();
     try testing.expect(machine.hires);
-    try testing.expect(std.mem.allEqual(bool, &machine.display, false));
+    try testing.expect(std.mem.allEqual(bool, &machine.planes[0], false));
 
     // In hires a sprite pixel is one pixel of the screen.
     for (0..3) |_| try machine.step();
     try testing.expect(machine.pixel(1, 1));
-    try testing.expectEqual(@as(usize, 1), std.mem.countScalar(bool, &machine.display, true));
+    try testing.expectEqual(@as(usize, 1), std.mem.countScalar(bool, &machine.planes[0], true));
     try testing.expect(!machine.fitsLores());
 
     try machine.step();
     try testing.expect(!machine.hires);
-    try testing.expect(std.mem.allEqual(bool, &machine.display, false));
+    try testing.expect(std.mem.allEqual(bool, &machine.planes[0], false));
 }
 
 test "mode_switch_clears decides whether a mode switch keeps the picture" {
     var machine: Machine = .init(0, .superchip_legacy);
     try machine.loadRom(&.{ 0x00, 0xFF }); // hires
-    machine.display[0] = true;
+    machine.planes[0][0] = true;
     try machine.step();
     try testing.expect(machine.hires);
-    try testing.expect(machine.display[0]);
+    try testing.expect(machine.planes[0][0]);
 }
 
 /// A 16x16 sprite with its first and last columns lit: two bytes per row,
@@ -1297,7 +1356,7 @@ test "DXY0 draws a 16x16 sprite, two bytes per row" {
         try testing.expect(machine.pixel(0, y));
         try testing.expect(machine.pixel(15, y));
     }
-    try testing.expectEqual(@as(usize, 32), std.mem.countScalar(bool, &machine.display, true));
+    try testing.expectEqual(@as(usize, 32), std.mem.countScalar(bool, &machine.planes[0], true));
 }
 
 test "lores_dxy0_8x16 decides the size of DXY0 in lores" {
@@ -1384,7 +1443,7 @@ test "00CN, 00FB and 00FC scroll by hires pixels in hires" {
     try testing.expect(machine.pixel(12, 11));
     try machine.step();
     try testing.expect(machine.pixel(8, 11));
-    try testing.expectEqual(@as(usize, 1), std.mem.countScalar(bool, &machine.display, true));
+    try testing.expectEqual(@as(usize, 1), std.mem.countScalar(bool, &machine.planes[0], true));
 }
 
 test "00FC drops the pixels pushed past the left edge" {
@@ -1392,10 +1451,10 @@ test "00FC drops the pixels pushed past the left edge" {
     try machine.loadRom(&.{ 0x00, 0xFC });
     // Lores pixel (1, 0), which a scroll of 4 lores pixels pushes off the screen.
     for (0..2) |y| {
-        for (2..4) |x| machine.display[y * hires_width + x] = true;
+        for (2..4) |x| machine.planes[0][y * hires_width + x] = true;
     }
     try machine.step();
-    try testing.expect(std.mem.allEqual(bool, &machine.display, false));
+    try testing.expect(std.mem.allEqual(bool, &machine.planes[0], false));
 }
 
 test "00FD ends the program and leaves pc on it" {
@@ -1498,6 +1557,101 @@ test "5XY3 loads VX to VY from I in their order, leaving I alone" {
     try testing.expectEqualSlices(u8, &.{ 7, 8, 9 }, machine.v[0xA..0xD]);
     try testing.expectEqualSlices(u8, &.{ 8, 7 }, machine.v[0xE..0x10]);
     try testing.expectEqual(@as(u16, 0x300), machine.i);
+}
+
+/// The index of hires pixel (`x`, `y`) in a plane.
+fn pixelIndex(x: usize, y: usize) usize {
+    return y * hires_width + x;
+}
+
+test "FN01 picks the planes a sprite goes on, and color reads both" {
+    const machine = try testRun(&.{
+        0x00, 0xFF, // 0x200: hires
+        0xA2, 0x14, // 0x202: I = 0x214, the sprites below
+        0xF2, 0x01, // 0x204: select the second plane
+        0xD0, 0x01, // 0x206: draw 1 row at (V0, V0) = (0, 0)
+        0x60, 0x02, // 0x208: V0 = 2
+        0xF3, 0x01, // 0x20A: select both planes
+        0xD0, 0x01, // 0x20C: draw 1 row at (2, 2), the first plane's then the second's
+        0xF1, 0x01, // 0x20E: select the first plane
+        0x60, 0x04, // 0x210: V0 = 4
+        0xD0, 0x01, // 0x212: draw 1 row at (4, 4)
+        0x80, 0xC0, // 0x214: a row for the first plane, then one for the second
+    }, 10);
+    try testing.expectEqual(@as(u2, 2), machine.color(0, 0));
+    try testing.expectEqual(@as(u2, 3), machine.color(2, 2));
+    try testing.expectEqual(@as(u2, 2), machine.color(3, 2));
+    try testing.expectEqual(@as(u2, 1), machine.color(4, 4));
+    try testing.expect(!machine.pixel(5, 4));
+    // Drawing on two planes leaves I where it was.
+    try testing.expectEqual(@as(u16, 0x214), machine.i);
+}
+
+test "a pixel erased on the second plane sets VF" {
+    var machine: Machine = .init(0, .octo);
+    try machine.loadRom(&.{
+        0x00, 0xFF, // 0x200: hires
+        0xF2, 0x01, // 0x202: select the second plane
+        0xA2, 0x08, // 0x204: I = 0x208, the sprite below
+        0xD0, 0x01, // 0x206: draw 1 row at (0, 0)
+        0x80, // 0x208: one pixel, in column 0
+    });
+    try machine.step();
+    machine.planes[1][pixelIndex(0, 0)] = true;
+    for (0..3) |_| try machine.step();
+    try testing.expectEqual(@as(u8, 1), machine.v[0xF]);
+    try testing.expect(!machine.pixel(0, 0));
+}
+
+test "with no plane selected a sprite draws nothing and clears VF" {
+    const machine = try testRun(&.{
+        0x6F, 0x07, // 0x200: VF = 7
+        0xF0, 0x01, // 0x202: select no plane
+        0xA2, 0x08, // 0x204: I = 0x208, the sprite below
+        0xD0, 0x01, // 0x206: draw 1 row at (0, 0)
+        0xFF, // 0x208: a full row
+    }, 4);
+    try testing.expectEqual(@as(u8, 0), machine.v[0xF]);
+    try testing.expect(std.mem.allEqual(bool, &machine.planes[0], false));
+}
+
+test "00E0 clears only the selected planes" {
+    var machine: Machine = .init(0, .octo);
+    try machine.loadRom(&.{
+        0xF2, 0x01, // 0x200: select the second plane
+        0x00, 0xE0, // 0x202: clear
+    });
+    machine.planes[0][0] = true;
+    machine.planes[1][0] = true;
+    for (0..2) |_| try machine.step();
+    try testing.expect(machine.planes[0][0]);
+    try testing.expect(!machine.planes[1][0]);
+}
+
+test "00DN scrolls the selected planes up, and the others stay" {
+    var machine: Machine = .init(0, .octo);
+    try machine.loadRom(&.{
+        0x00, 0xFF, // 0x200: hires, which clears both planes
+        0xF2, 0x01, // 0x202: select the second plane
+        0x00, 0xD3, // 0x204: scroll up 3 pixels
+    });
+    try machine.step();
+    machine.planes[0][pixelIndex(5, 10)] = true;
+    machine.planes[1][pixelIndex(5, 10)] = true;
+    for (0..2) |_| try machine.step();
+    try testing.expect(machine.planes[0][pixelIndex(5, 10)]);
+    try testing.expect(!machine.planes[1][pixelIndex(5, 10)]);
+    try testing.expect(machine.planes[1][pixelIndex(5, 7)]);
+}
+
+test "fitsLores is false when a block's pixels differ in colour" {
+    var machine: Machine = .init(0, .octo);
+    for (0..2) |y| {
+        for (0..2) |x| machine.planes[0][pixelIndex(x, y)] = true;
+    }
+    try testing.expect(machine.fitsLores());
+    machine.planes[1][pixelIndex(0, 0)] = true;
+    try testing.expect(!machine.fitsLores());
 }
 
 test "FX30 points I at the big glyph for the low nibble of VX" {

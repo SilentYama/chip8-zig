@@ -39,7 +39,8 @@ pub fn run(io: Io, machine: *Machine) !void {
 
 /// Writes the screen as text, `#` for a lit pixel, inside a frame that shows
 /// where the screen ends: the 64x32 lores picture if the screen fits it,
-/// every 128x64 hires pixel otherwise.
+/// every 128x64 hires pixel otherwise. XO-CHIP's other two colours are `+`, a
+/// pixel on the second plane alone, and `@`, one on both.
 fn printScreen(machine: *const Machine, writer: *Io.Writer) Io.Writer.Error!void {
     const lores = machine.fitsLores();
     const width: usize = if (lores) Machine.lores_width else Machine.hires_width;
@@ -54,7 +55,7 @@ fn printScreen(machine: *const Machine, writer: *Io.Writer) Io.Writer.Error!void
     for (0..height) |y| {
         try writer.writeByte('|');
         for (0..width) |x| {
-            try writer.writeByte(if (machine.pixel(x * scale, y * scale)) '#' else ' ');
+            try writer.writeByte(" #+@"[machine.color(x * scale, y * scale)]);
         }
         try writer.writeAll("|\n");
     }

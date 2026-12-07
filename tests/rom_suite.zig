@@ -4,9 +4,10 @@
 //! The ROMs are third-party files kept out of git, in `roms/test-suite/`; a
 //! test whose ROM is missing is skipped. A reference is plain text, one line
 //! per screen row with `#` for a lit pixel and `.` for an unlit one, so a
-//! change to it reads as a diff. It holds the 64x32 lores picture when the
-//! screen fits it, as everything CHIP-8 draws does, and all 128x64 hires
-//! pixels otherwise.
+//! change to it reads as a diff; XO-CHIP's other two colours are `+`, a pixel
+//! on the second plane alone, and `@`, one on both. It holds the 64x32 lores
+//! picture when the screen fits it, as everything CHIP-8 draws does, and all
+//! 128x64 hires pixels otherwise.
 //!
 //! `zig build test -Dupdate-screens` writes the screens the ROMs end on into
 //! the references instead of comparing them; check the result before
@@ -163,7 +164,7 @@ fn screenText(machine: *const Machine, buffer: *[max_screen_text_len]u8) []const
     var len: usize = 0;
     for (0..height) |y| {
         for (0..width) |x| {
-            buffer[len] = if (machine.pixel(x * scale, y * scale)) '#' else '.';
+            buffer[len] = ".#+@"[machine.color(x * scale, y * scale)];
             len += 1;
         }
         buffer[len] = '\n';
