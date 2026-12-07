@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-07
+
+### Added
+
+- **Light and dark themes** - the browser page follows the system setting, and its theme button switches theme without interrupting the program.
+- **Pause and Run** - the browser page can pause a program and resume it.
+
+### Changed
+
+- **Browser page look** - the page is now a pixel-art console, with programs loaded from a cartridge area below it.
+
 ## [0.5.0] - 2026-12-07
 
 CHIP-8 programs now run in the browser too.

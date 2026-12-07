@@ -3,3 +3,6 @@
 
 # CHIP-8 ROMs are raw machine code.
 *.ch8 binary
+
+# Fonts for the browser page.
+*.ttf binary

@@ -1,6 +1,7 @@
 // Browser frontend of chip8-zig, the page side: loads chip8.wasm, runs the
 // machine at 60 frames per second, draws its screen on the canvas, passes in
-// keys from the keyboard and the on-screen keypad, and sounds the buzzer.
+// keys from the keyboard and the on-screen keypad, sounds the buzzer, and
+// switches between the light and dark themes.
 
 /** One 60 Hz frame, the rate of the CHIP-8 timers. */
 const FRAME_MS = 1000 / 60;
@@ -10,10 +11,6 @@ const MAX_LAG_MS = 250;
 const DEFAULT_SPEED = 11;
 const MIN_SPEED = 1;
 const MAX_SPEED = 1000;
-
-/** Pixel colours, as in style.css: phosphor on screen glass. */
-const LIT = [0xe6, 0xf2, 0xec];
-const UNLIT = [0x13, 0x20, 0x1b];
 
 /**
  * The keypad, row by row in the COSMAC VIP's layout, with the keyboard key at
@@ -48,12 +45,17 @@ const STOP_REASONS = {
   4: "returns from a subroutine, but none was called",
 };
 
+const root = document.documentElement;
 const canvas = document.getElementById("screen");
 const keypadElement = document.getElementById("keypad");
 const fileInput = document.getElementById("rom-file");
-const restartButton = document.getElementById("restart");
+const runButton = document.getElementById("run");
+const resetButton = document.getElementById("reset");
 const speedOutput = document.getElementById("speed");
+const slotElement = document.getElementById("slot");
+const powerElement = document.getElementById("power");
 const statusElement = document.getElementById("status");
+const themeButton = document.getElementById("theme-toggle");
 
 /** The keypad's buttons, by keypad key. */
 const keyButtons = new Map();
@@ -62,16 +64,23 @@ const keysByCode = new Map(KEYPAD.map((entry) => [entry.code, entry.key]));
 
 let chip8 = null;
 let speed = DEFAULT_SPEED;
-/** The loaded program, kept for Restart. */
+/** The loaded program, kept for Reset. */
 let program = null;
+/** Whether frames run: false before a program is loaded, while paused, and after the machine stops. */
 let running = false;
+/** Whether the machine stopped at a failing instruction, which Run cannot resume. */
+let stopped = false;
 let beeping = false;
 let audio = null;
 
 const context = canvas.getContext("2d");
 const image = context.createImageData(canvas.width, canvas.height);
+/** The screen's lit and unlit colours as [r, g, b], read from the theme's CSS. */
+let litColor = [0, 0, 0];
+let unlitColor = [0, 0, 0];
 
 buildKeypad();
+wireTheme();
 showSpeed();
 start();
 
@@ -97,13 +106,14 @@ async function start() {
 
 function buildKeypad() {
   for (const { key, label } of KEYPAD) {
+    const hex = key.toString(16).toUpperCase();
     const button = document.createElement("button");
     button.type = "button";
-    button.className = "key";
+    button.className = key >= 0xa ? "key key-letter" : "key";
     // The keyboard does the same job, so the keypad stays out of the tab order.
     button.tabIndex = -1;
-    button.setAttribute("aria-label", `Key ${key.toString(16).toUpperCase()}, keyboard ${label}`);
-    button.append(key.toString(16).toUpperCase());
+    button.setAttribute("aria-label", `Key ${hex}, keyboard ${label}`);
+    button.append(hex);
     const hint = document.createElement("kbd");
     hint.textContent = label;
     button.append(hint);
@@ -122,6 +132,49 @@ function buildKeypad() {
   }
 }
 
+/**
+ * The theme lives in the `data-theme` attribute of the root element, which
+ * the script in index.html sets before the first paint. Changing it restyles
+ * the page in place: nothing reloads, and a running program carries on.
+ */
+function wireTheme() {
+  const systemDark = matchMedia("(prefers-color-scheme: dark)");
+  themeButton.addEventListener("click", () => {
+    const theme = root.dataset.theme === "dark" ? "light" : "dark";
+    root.dataset.theme = theme;
+    try {
+      localStorage.setItem("theme", theme);
+    } catch {
+      // Storage can be off; the choice then lasts until the page closes.
+    }
+    showTheme();
+  });
+  // Without a choice of their own, visitors follow the system setting as it changes.
+  systemDark.addEventListener("change", () => {
+    let saved = null;
+    try {
+      saved = localStorage.getItem("theme");
+    } catch {}
+    if (saved) return;
+    root.dataset.theme = systemDark.matches ? "dark" : "light";
+    showTheme();
+  });
+  showTheme();
+}
+
+function showTheme() {
+  themeButton.textContent = root.dataset.theme === "dark" ? "Light theme" : "Dark theme";
+  const style = getComputedStyle(root);
+  litColor = hexToRgb(style.getPropertyValue("--pixel"));
+  unlitColor = hexToRgb(style.getPropertyValue("--screen"));
+}
+
+/** "#rrggbb" to [r, g, b]. */
+function hexToRgb(hex) {
+  const value = Number.parseInt(hex.trim().slice(1), 16);
+  return [(value >> 16) & 0xff, (value >> 8) & 0xff, value & 0xff];
+}
+
 function wireControls() {
   fileInput.addEventListener("change", async () => {
     const file = fileInput.files[0];
@@ -132,7 +185,8 @@ function wireControls() {
     fileInput.value = "";
   });
 
-  restartButton.addEventListener("click", () => {
+  runButton.addEventListener("click", () => setRunning(!running));
+  resetButton.addEventListener("click", () => {
     if (program) loadProgram(program.name, program.bytes);
   });
   document.getElementById("slower").addEventListener("click", () => changeSpeed(-1));
@@ -175,9 +229,19 @@ function loadProgram(name, bytes) {
   for (const [key, button] of keyButtons) chip8.setKey(key, button.hasAttribute("data-held"));
 
   program = { name, bytes };
-  running = true;
-  restartButton.disabled = false;
-  setStatus(`Running ${name}.`);
+  slotElement.textContent = name;
+  stopped = false;
+  resetButton.disabled = false;
+  setRunning(true);
+}
+
+/** Starts or pauses the frames, and shows it on the Run button, the power light and the status line. */
+function setRunning(run) {
+  running = run && !stopped;
+  runButton.disabled = !program || stopped;
+  runButton.textContent = running ? "Pause" : "Run";
+  powerElement.toggleAttribute("data-on", running);
+  if (!stopped) setStatus(running ? `Running ${program.name}.` : `${program.name} is paused.`);
 }
 
 function setKey(key, pressed) {
@@ -220,7 +284,8 @@ function frameLoop(now) {
 function runFrame() {
   const status = chip8.runFrame(speed);
   if (status === 0) return;
-  running = false;
+  stopped = true;
+  setRunning(false);
   const pc = chip8.pc().toString(16).toUpperCase().padStart(3, "0");
   const opcode = chip8.opcode().toString(16).toUpperCase().padStart(4, "0");
   setStatus(`${program.name} stopped at 0x${pc}: opcode ${opcode} ${STOP_REASONS[status]}.`);
@@ -233,7 +298,7 @@ function draw() {
   const pixels = new Uint8Array(chip8.memory.buffer, chip8.screen(), width * height);
   const data = image.data;
   for (let i = 0; i < pixels.length; i++) {
-    const color = pixels[i] ? LIT : UNLIT;
+    const color = pixels[i] ? litColor : unlitColor;
     data[i * 4] = color[0];
     data[i * 4 + 1] = color[1];
     data[i * 4 + 2] = color[2];

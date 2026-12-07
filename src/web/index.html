@@ -4,38 +4,99 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>chip8-zig</title>
+  <script>
+    // Pick the theme before the first paint, so the page never flashes in
+    // the other one: the one chosen with the theme button if there is one,
+    // otherwise the system's light or dark setting. main.js keeps it current.
+    (() => {
+      let theme = null;
+      try {
+        theme = localStorage.getItem("theme");
+      } catch {}
+      if (theme !== "light" && theme !== "dark") {
+        theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      }
+      document.documentElement.dataset.theme = theme;
+    })();
+  </script>
   <link rel="stylesheet" href="style.css">
   <script type="module" src="main.js"></script>
 </head>
 <body>
-  <main>
-    <header>
-      <h1>chip8-zig</h1>
-      <p>A CHIP-8 emulator written in Zig, running in this page as WebAssembly. Load a program, then play it with the keypad or the keyboard.</p>
+  <div class="page">
+    <header class="masthead">
+      <h1>CHIP-8<span class="accent">.zig</span></h1>
+      <nav>
+        <a href="#cartridges">Cartridges</a>
+        <button type="button" class="nav-button" id="theme-toggle">Dark theme</button>
+      </nav>
     </header>
 
-    <section class="machine" aria-label="Emulator">
-      <div class="screen">
-        <canvas id="screen" width="64" height="32" role="img" aria-label="CHIP-8 screen"></canvas>
-      </div>
-      <!-- Filled by main.js from its keypad table, which also maps the keyboard. -->
-      <div class="keypad" id="keypad" role="group" aria-label="Keypad"></div>
-    </section>
+    <div class="machine">
+      <section class="console" aria-label="Emulator">
+        <div class="console-main">
+          <div class="bezel">
+            <div class="bezel-label">
+              <span class="power" id="power">Power</span>
+              <span>64×32 mono</span>
+            </div>
+            <div class="screen">
+              <canvas id="screen" width="64" height="32" role="img" aria-label="CHIP-8 screen"></canvas>
+            </div>
+            <p class="bezel-label bezel-caption">CHIP-8 interpreter written in Zig</p>
+          </div>
 
-    <div class="controls">
-      <label class="button load">
-        <input type="file" id="rom-file" accept=".ch8,.c8">
-        Load a program
-      </label>
-      <button type="button" class="button" id="restart" disabled>Restart</button>
-      <div class="speed">
-        <button type="button" class="button step" id="slower" aria-label="Fewer instructions per frame">−</button>
-        <span><output id="speed">11</output> instructions per frame</span>
-        <button type="button" class="button step" id="faster" aria-label="More instructions per frame">+</button>
-      </div>
+          <div class="keypad-area">
+            <span class="console-label" id="keypad-label">Hex keypad</span>
+            <!-- Filled by main.js from its keypad table, which also maps the keyboard. -->
+            <div class="keypad" id="keypad" role="group" aria-labelledby="keypad-label"></div>
+          </div>
+        </div>
+
+        <div class="console-controls">
+          <div class="readouts">
+            <div class="readout">
+              <span class="readout-label">Slot</span>
+              <span class="readout-value" id="slot">Empty</span>
+            </div>
+            <div class="readout">
+              <span class="readout-label" id="speed-label">Speed</span>
+              <button type="button" class="speed-step" id="slower" aria-label="Fewer instructions per frame">-</button>
+              <output class="readout-value" id="speed" aria-labelledby="speed-label">11</output>
+              <button type="button" class="speed-step" id="faster" aria-label="More instructions per frame">+</button>
+            </div>
+          </div>
+          <div class="button-row">
+            <button type="button" class="pixel-button" id="run" disabled>Pause</button>
+            <button type="button" class="pixel-button" id="reset" disabled>Reset</button>
+          </div>
+          <div class="grill" aria-hidden="true">
+            <span></span><span></span><span></span><span></span><span></span><span></span>
+            <span></span><span></span><span></span><span></span><span></span><span></span>
+            <span></span><span></span><span></span><span></span><span></span><span></span>
+          </div>
+        </div>
+      </section>
+
+      <p class="status" id="status" role="status">Load a CHIP-8 program (.ch8) to start.</p>
     </div>
 
-    <p class="status" id="status" role="status">Load a CHIP-8 program (.ch8) to start.</p>
-  </main>
+    <section class="cartridges" id="cartridges" aria-labelledby="cartridges-title">
+      <div class="cartridges-head">
+        <h2 id="cartridges-title">Cartridges</h2>
+        <span>Load your own .ch8 file.</span>
+      </div>
+      <div class="cartridge-grid">
+        <label class="cartridge-load">
+          <input type="file" id="rom-file" accept=".ch8,.c8">
+          + Load<br>.ch8
+        </label>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span>A CHIP-8 emulator written in Zig, with a terminal UI.</span>
+    </footer>
+  </div>
 </body>
 </html>

@@ -47,6 +47,9 @@ Browsers do not run WebAssembly in a page opened as a file, so serve that folder
 
 The page loads a program from disk and plays it with the same keys as the terminal, or with the keypad on the page.
 The buzzer is a real tone there, lasting as long as the program asks.
+It has a light and a dark theme, following the system setting until the theme button picks one.
+
+The page uses the [Press Start 2P](https://fonts.google.com/specimen/Press+Start+2P) and [VT323](https://fonts.google.com/specimen/VT323) fonts, shipped in `src/web/fonts/` under the SIL Open Font License, whose texts sit next to them.
 
 ## Testing
 
