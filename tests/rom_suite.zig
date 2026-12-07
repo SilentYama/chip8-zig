@@ -13,8 +13,8 @@
 //! committing it, since a reference is only as right as the screen it shows.
 //!
 //! Three ROMs of the suite are left out: the keypad and beep tests need a
-//! person to press keys and to listen, and the scrolling test checks
-//! SUPER-CHIP and XO-CHIP instructions, which the core does not run.
+//! person to press keys and to listen, and the scrolling test, which checks
+//! the SUPER-CHIP and XO-CHIP scrolling instructions, has no case yet.
 
 const std = @import("std");
 const chip8 = @import("chip8");
@@ -65,9 +65,8 @@ test "4-flags" {
     try check(.{ .name = "4-flags" });
 }
 
-// The quirks test on the CHIP-8 platform, choice 1 of its menu. Its SUPER-CHIP
-// and XO-CHIP platforms, choices 2 and 3, start by switching the screen to
-// 128x64 with 00FF, a SUPER-CHIP instruction the core does not run.
+// The quirks test on the CHIP-8 platform, choice 1 of its menu.
+// TODO: cases for the quirks test on SUPER-CHIP (choices 2 and 4) and the scrolling test (choices 1 to 3).
 test "5-quirks on CHIP-8" {
     try check(.{ .name = "5-quirks", .screen = "5-quirks-chip8", .menu_choice = 1, .quirks = .cosmac_vip });
 }

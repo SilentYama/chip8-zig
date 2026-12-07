@@ -12,7 +12,7 @@ Status: `[ ]` to do · `[~]` in progress · `[x]` done (then swept to the archiv
 
 - [~] CORE - **SUPER-CHIP** - 128x64 screen, scrolling, big sprites and saved flags, in its modern and legacy flavours.
   - [x] 128x64 screen in the core, lores drawn as 2x2 blocks; the terminal and the page draw it, the terminal at 64x32 for lores in a small window.
-  - [ ] SUPER-CHIP instructions (hires and lores, scrolling, exit, 16x16 sprites, big font) with modern and legacy quirk profiles; the quirk settings outgrow one byte.
+  - [x] SUPER-CHIP instructions (hires and lores, scrolling, exit, 16x16 sprites, big font) with modern and legacy quirk profiles; the quirk settings outgrow one byte.
   - [ ] Flags (FX75, FX85), kept by the frontends: browser storage in the page, a file in the user's data folder for the terminal.
   - [ ] Quirks and scrolling test ROMs on SUPER-CHIP in `zig build test`.
 - [ ] CORE - **XO-CHIP** - 64 KB of memory, two planes in four colours and pattern audio.

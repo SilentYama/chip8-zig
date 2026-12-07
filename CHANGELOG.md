@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-07
+
+### Added
+
+- **SUPER-CHIP instructions** - programs can switch to the 128x64 hires mode, scroll the screen, draw 16x16 sprites, use the big font and end themselves with 00FD, in the terminal and in the page.
+- **`--quirks schip-legacy`** - runs a ROM as SUPER-CHIP 1.1 did on HP 48 calculators, where `schip` follows modern interpreters.
+
 ## [0.7.0] - 2026-12-07
 
 ### Changed

@@ -1,5 +1,7 @@
 //! The CHIP-8 machine: memory, registers, stack, timers, screen and keypad,
-//! plus the fetch-decode-execute step that drives them.
+//! plus the fetch-decode-execute step that drives them. It also runs the
+//! instructions SUPER-CHIP added: the 128x64 hires mode, scrolling, 16x16
+//! sprites and the big font.
 //!
 //! This file is itself the `Machine` struct (Zig's file-as-struct convention):
 //! the fields declared below are the machine's fields, and
@@ -10,6 +12,11 @@
 //! the ROM bytes, a random seed, the key states and a 60 Hz timer tick, and
 //! reads back the screen and the buzzer state. That is what lets the same code
 //! run on the desktop, in a browser and in deterministic tests.
+//!
+//! The SUPER-CHIP instructions run under every quirk profile. On the COSMAC
+//! VIP their words were calls into machine code, which no CHIP-8 program can
+//! rely on, except DXY0, which drew nothing there and draws SUPER-CHIP's big
+//! sprite here.
 
 const std = @import("std");
 const font = @import("font.zig");
@@ -43,8 +50,9 @@ pub const lores_height = 32;
 pub const stack_depth = 16;
 
 comptime {
-    // SAFETY: the font must sit below the program area, or loading a ROM would overwrite it.
-    std.debug.assert(font.address + font.data.len <= program_start);
+    // SAFETY: both fonts must sit below the program area, or loading a ROM would overwrite them.
+    std.debug.assert(font.address + font.data.len <= font.big_address);
+    std.debug.assert(font.big_address + font.big_data.len <= program_start);
 }
 
 /// What `step` can fail with. When it fails, the machine is left as it was
@@ -59,6 +67,9 @@ pub const StepError = error{
     StackOverflow,
     /// 00EE with no subroutine call to return from.
     StackUnderflow,
+    /// 00FD: the program ended itself (SUPER-CHIP). Not a fault, but like one
+    /// it stops the machine, which a frontend reports.
+    Exited,
 };
 
 pub const LoadError = error{
@@ -66,7 +77,8 @@ pub const LoadError = error{
     RomTooLarge,
 };
 
-/// Main memory: the font at `font.address`, the program from `program_start`.
+/// Main memory: the fonts at `font.address` and `font.big_address`, the
+/// program from `program_start`.
 memory: [memory_size]u8,
 /// The 16 general purpose registers V0-VF. VF doubles as the flag register
 /// (carry, borrow, sprite collision), so programs should not keep data in it.
@@ -88,17 +100,20 @@ delay_timer: u8,
 sound_timer: u8,
 /// The screen in hires pixels, row by row from the top left corner, one bool
 /// per pixel (true when lit). Each pixel of the 64x32 lores picture is a 2x2
-/// block here, as on the HP 48's screen, so the one buffer will also serve
-/// SUPER-CHIP's hires mode and its scrolling by half a lores pixel.
+/// block here, as on the HP 48's screen, so one buffer serves both modes and
+/// a half-pixel scroll (`Quirks.half_pixel_scroll`) has pixels to move.
 display: [hires_width * hires_height]bool,
+/// Whether the screen is in SUPER-CHIP's hires mode, 128x64, rather than
+/// lores, CHIP-8's 64x32. 00FF and 00FE switch it.
+hires: bool,
 /// The hexadecimal keypad, indexed by key 0x0-0xF (true while held down).
 keys: [16]bool,
 /// The key that FX0A has seen pressed and now waits to see released, or
 /// null when no FX0A is waiting on a key.
 pending_key: ?u4,
 /// Whether a display frame has begun since the last sprite was drawn. With
-/// the `display_wait` quirk, DXYN draws only then, which allows one sprite
-/// per frame; `tickTimers` marks each new frame.
+/// the `display_wait` quirk, DXYN in lores draws only then, which allows one
+/// sprite per frame; `tickTimers` marks each new frame.
 display_ready: bool,
 /// The behaviours this machine follows where interpreters differ.
 quirks: Quirks,
@@ -106,9 +121,10 @@ quirks: Quirks,
 /// a run exactly.
 prng: std.Random.DefaultPrng,
 
-/// A machine just switched on: all memory clear except the font, every
-/// register at zero, execution about to start at `program_start`. `quirks`
-/// is the interpreter to behave like, such as `.cosmac_vip`.
+/// A machine just switched on: all memory clear except the fonts, every
+/// register at zero, the screen in lores, execution about to start at
+/// `program_start`. `quirks` is the interpreter to behave like, such as
+/// `.cosmac_vip`.
 pub fn init(seed: u64, quirks: Quirks) Machine {
     var machine: Machine = .{
         .memory = @splat(0),
@@ -120,6 +136,7 @@ pub fn init(seed: u64, quirks: Quirks) Machine {
         .delay_timer = 0,
         .sound_timer = 0,
         .display = @splat(false),
+        .hires = false,
         .keys = @splat(false),
         .pending_key = null,
         .display_ready = true,
@@ -127,6 +144,7 @@ pub fn init(seed: u64, quirks: Quirks) Machine {
         .prng = .init(seed),
     };
     @memcpy(machine.memory[font.address..][0..font.data.len], &font.data);
+    @memcpy(machine.memory[font.big_address..][0..font.big_data.len], &font.big_data);
     return machine;
 }
 
@@ -178,11 +196,13 @@ pub fn pixel(self: *const Machine, x: usize, y: usize) bool {
     return self.display[y * hires_width + x];
 }
 
-/// Whether the screen can be shown at 64x32 with nothing lost: every 2x2
-/// block of hires pixels is all lit or all dark, as lores drawing leaves it.
-/// A frontend short of room, or a text dump of the screen, can then show the
-/// lores picture, in which pixel (x, y) is `pixel(2 * x, 2 * y)`.
+/// Whether the screen can be shown at 64x32 with nothing lost: the machine is
+/// in lores, and every 2x2 block of hires pixels is all lit or all dark, as
+/// lores drawing leaves it; a half-pixel scroll can split them. A frontend
+/// short of room, or a text dump of the screen, can then show the lores
+/// picture, in which pixel (x, y) is `pixel(2 * x, 2 * y)`.
 pub fn fitsLores(self: *const Machine) bool {
+    if (self.hires) return false;
     for (0..lores_height) |y| {
         for (0..lores_width) |x| {
             const lit = self.pixel(2 * x, 2 * y);
@@ -209,10 +229,20 @@ fn execute(self: *Machine, instruction: Instruction) StepError!void {
     switch (instruction.group) {
         // The 0 group is told apart by the whole word, not by its first nibble alone.
         0x0 => switch (instruction.raw()) {
+            // 00CN scrolls the picture down N pixels (SUPER-CHIP).
+            0x00C0...0x00CF => self.scrollDown(instruction.n),
             // 00E0 clears the screen.
             0x00E0 => self.display = @splat(false),
             // 00EE returns from a subroutine.
             0x00EE => try self.returnFromSubroutine(),
+            // 00FB and 00FC scroll the picture 4 pixels right and left (SUPER-CHIP).
+            0x00FB => self.scrollSideways(.right),
+            0x00FC => self.scrollSideways(.left),
+            // 00FD ends the program (SUPER-CHIP).
+            0x00FD => return error.Exited,
+            // 00FE and 00FF switch to lores and to hires (SUPER-CHIP).
+            0x00FE => self.setMode(false),
+            0x00FF => self.setMode(true),
             // Any other 0NNN calls COSMAC VIP machine code.
             else => return error.MachineCodeCall,
         },
@@ -254,7 +284,8 @@ fn execute(self: *Machine, instruction: Instruction) StepError!void {
         },
         // CXNN sets VX to a random byte masked with NN.
         0xC => self.v[instruction.x] = self.prng.random().int(u8) & instruction.nn(),
-        // DXYN draws the N-row sprite at I to (VX, VY); VF = 1 if a lit pixel was erased.
+        // DXYN draws the N-row sprite at I to (VX, VY); VF = 1 if a lit pixel
+        // was erased. DXY0 draws SUPER-CHIP's big sprite.
         0xD => self.draw(instruction),
         // EX9E / EXA1 skip the next instruction if the key in VX is / is not held.
         0xE => {
@@ -267,7 +298,8 @@ fn execute(self: *Machine, instruction: Instruction) StepError!void {
                 else => return error.InvalidOpcode,
             }
         },
-        // FX07-FX65: timers, waiting for a key, I arithmetic, font, BCD, register dump and load.
+        // FX07-FX65: timers, waiting for a key, I arithmetic, fonts, BCD,
+        // register dump and load.
         0xF => try self.miscellaneous(instruction),
     }
 }
@@ -370,6 +402,9 @@ fn miscellaneous(self: *Machine, instruction: Instruction) StepError!void {
         0x1E => self.i +%= self.v[x],
         // FX29 points I at the font glyph for the digit in the low nibble of VX.
         0x29 => self.i = font.glyphAddress(@truncate(self.v[x])),
+        // FX30 points I at the big glyph for the digit in the low nibble of
+        // VX (SUPER-CHIP).
+        0x30 => self.i = font.bigGlyphAddress(@truncate(self.v[x])),
         // FX33 writes VX in decimal to I, I+1 and I+2: hundreds, tens, ones.
         0x33 => {
             const value = self.v[x];
@@ -429,19 +464,23 @@ fn skipIf(self: *Machine, condition: bool) void {
 
 /// DXYN: draws the sprite of N rows stored at I, with its top left corner at
 /// column VX, row VY, then sets VF to 1 if that turned off a lit pixel and to
-/// 0 otherwise.
+/// 0 otherwise. DXY0 draws SUPER-CHIP's big sprite instead: 16x16, two bytes
+/// per row, or 8x16 in lores with the `lores_dxy0_8x16` quirk.
 ///
-/// A sprite is 8 pixels wide and one byte per row, bit 7 being the leftmost
-/// pixel. Drawing XORs it onto the screen: every set bit flips the pixel under
-/// it, so drawing the same sprite twice in the same place erases it again,
-/// which is how CHIP-8 programs move things. Games read VF as a collision
-/// check, since a pixel turned off means two sprites overlapped.
+/// A sprite row is 8 pixels per byte, bit 7 being the leftmost pixel. Drawing
+/// XORs the sprite onto the screen: every set bit flips the pixel under it, so
+/// drawing the same sprite twice in the same place erases it again, which is
+/// how CHIP-8 programs move things. Games read VF as a collision check, since
+/// a pixel turned off means two sprites overlapped.
 ///
-/// With the `display_wait` quirk, a draw waits for a new display frame when
-/// one sprite has already been drawn in this one: like FX0A, the instruction
-/// moves `pc` back onto itself and runs again at the next step.
+/// Coordinates are pixels of the current mode: 128x64 in hires, 64x32 in
+/// lores, where each pixel is a 2x2 block of the screen.
+///
+/// With the `display_wait` quirk, a draw in lores waits for a new display
+/// frame when one sprite has already been drawn in this one: like FX0A, the
+/// instruction moves `pc` back onto itself and runs again at the next step.
 fn draw(self: *Machine, instruction: Instruction) void {
-    if (self.quirks.display_wait) {
+    if (self.quirks.display_wait and !self.hires) {
         if (!self.display_ready) {
             self.pc -%= 2;
             return;
@@ -449,57 +488,126 @@ fn draw(self: *Machine, instruction: Instruction) void {
         self.display_ready = false;
     }
 
+    const width: usize = if (self.hires) hires_width else lores_width;
+    const height: usize = if (self.hires) hires_height else lores_height;
     // Read both coordinates before VF changes, because X or Y may be F itself.
-    // They are lores pixels, and the starting position wraps around the
-    // screen: x = 70 means column 6.
-    const left = self.v[instruction.x] % lores_width;
-    const top = self.v[instruction.y] % lores_height;
+    // The starting position wraps around the screen: in lores, x = 70 means
+    // column 6.
+    const left = self.v[instruction.x] % width;
+    const top = self.v[instruction.y] % height;
+
+    const big = instruction.n == 0;
+    const rows: usize = if (big) 16 else instruction.n;
+    const columns: usize = if (big and (self.hires or !self.quirks.lores_dxy0_8x16)) 16 else 8;
+    const bytes_per_row = columns / 8;
 
     var erased = false;
-    for (0..instruction.n) |row| {
+    // Rows that erased a pixel or fell off the bottom edge, which is what VF
+    // counts with the `hires_vf_counts_rows` quirk.
+    var rows_hit: u8 = 0;
+    for (0..rows) |row| {
         // Rows past the bottom edge come back at the top with the
         // `wrap_sprites` quirk, and are cut off without it. A sprite is at
-        // most 15 rows tall and 8 pixels wide, so one subtraction brings any
+        // most 16 rows tall and 16 pixels wide, so one subtraction brings any
         // row or column back on screen.
         var y = top + row;
-        if (y >= lores_height) {
-            if (!self.quirks.wrap_sprites) break;
-            y -= lores_height;
+        if (y >= height) {
+            if (!self.quirks.wrap_sprites) {
+                rows_hit += @intCast(rows - row);
+                break;
+            }
+            y -= height;
         }
 
-        const sprite_row = self.byteAtI(row).*;
-
-        for (0..8) |column| {
+        var row_erased = false;
+        for (0..columns) |column| {
             var x = left + column;
-            if (x >= lores_width) {
+            if (x >= width) {
                 if (!self.quirks.wrap_sprites) break;
-                x -= lores_width;
+                x -= width;
             }
 
-            // Bit 7 is column 0, bit 6 column 1, and so on.
-            const bit = @as(u8, 0x80) >> @intCast(column);
-            if (sprite_row & bit == 0) continue;
+            // Bit 7 of the row's first byte is column 0, bit 0 of its second
+            // byte column 15.
+            const byte = self.byteAtI(row * bytes_per_row + column / 8).*;
+            const bit = @as(u8, 0x80) >> @intCast(column % 8);
+            if (byte & bit == 0) continue;
 
-            if (self.flipLoresPixel(x, y)) erased = true;
+            if (self.flipPixel(x, y)) row_erased = true;
+        }
+        if (row_erased) {
+            erased = true;
+            rows_hit += 1;
         }
     }
-    self.v[0xF] = @intFromBool(erased);
+    self.v[0xF] = if (self.hires and self.quirks.hires_vf_counts_rows) rows_hit else @intFromBool(erased);
 }
 
-/// Flips the lores pixel at column `x`, row `y`, the 2x2 block of hires
-/// pixels it covers, and returns whether it was lit. Each hires pixel of the
-/// block flips on its own and the block counts as lit if any of them was,
-/// which is what the HP 48 did once a half-pixel scroll had split a block.
-fn flipLoresPixel(self: *Machine, x: usize, y: usize) bool {
+/// Flips the pixel at column `x`, row `y` of the current mode and returns
+/// whether it was lit. In hires that is one pixel of the screen. In lores it
+/// is a 2x2 block, each of whose pixels flips on its own; the block counts as
+/// lit if any of them was, which is what the HP 48 did once a half-pixel
+/// scroll had split a block.
+fn flipPixel(self: *Machine, x: usize, y: usize) bool {
+    if (self.hires) return self.flipHiresPixel(x, y);
     var was_lit = false;
     for (0..2) |dy| {
         for (0..2) |dx| {
-            const index = (2 * y + dy) * hires_width + 2 * x + dx;
-            if (self.display[index]) was_lit = true;
-            self.display[index] = !self.display[index];
+            if (self.flipHiresPixel(2 * x + dx, 2 * y + dy)) was_lit = true;
         }
     }
     return was_lit;
+}
+
+/// Flips the hires pixel at column `x`, row `y` and returns whether it was lit.
+fn flipHiresPixel(self: *Machine, x: usize, y: usize) bool {
+    const lit = &self.display[y * hires_width + x];
+    const was_lit = lit.*;
+    lit.* = !was_lit;
+    return was_lit;
+}
+
+/// 00FE and 00FF: switches to lores or to hires, and with the
+/// `mode_switch_clears` quirk clears the screen. Without it the picture stays
+/// as it is, and the next draws land on it at the new mode's scale.
+fn setMode(self: *Machine, hires: bool) void {
+    self.hires = hires;
+    if (self.quirks.mode_switch_clears) self.display = @splat(false);
+}
+
+/// 00CN: moves the picture down `pixels` pixels; the rows that come in at
+/// the top are dark.
+fn scrollDown(self: *Machine, pixels: u4) void {
+    const shift = self.scrollDistance(pixels) * hires_width;
+    const screen = &self.display;
+    @memmove(screen[shift..], screen[0 .. screen.len - shift]);
+    @memset(screen[0..shift], false);
+}
+
+/// 00FB and 00FC: move the picture 4 pixels right or left; the columns that
+/// come in at the side are dark.
+fn scrollSideways(self: *Machine, direction: enum { left, right }) void {
+    const shift = self.scrollDistance(4);
+    for (0..hires_height) |y| {
+        const row = self.display[y * hires_width ..][0..hires_width];
+        switch (direction) {
+            .right => {
+                @memmove(row[shift..], row[0 .. hires_width - shift]);
+                @memset(row[0..shift], false);
+            },
+            .left => {
+                @memmove(row[0 .. hires_width - shift], row[shift..]);
+                @memset(row[hires_width - shift ..], false);
+            },
+        }
+    }
+}
+
+/// How many hires pixels a scroll of `pixels` pixels moves the picture: as
+/// many in hires, twice as many in lores, unless the `half_pixel_scroll`
+/// quirk keeps them hires pixels there too.
+fn scrollDistance(self: *const Machine, pixels: usize) usize {
+    return if (self.hires or self.quirks.half_pixel_scroll) pixels else 2 * pixels;
 }
 
 const testing = std.testing;
@@ -1049,4 +1157,188 @@ test "display_wait holds a second draw until the next frame" {
     try machine.step();
     try testing.expectEqual(@as(u12, 0x20C), machine.pc);
     try testing.expect(std.mem.allEqual(bool, &machine.display, false));
+}
+
+test "display_wait never holds a draw in hires" {
+    var machine: Machine = .init(0, .superchip_legacy);
+    try machine.loadRom(&.{
+        0x00, 0xFF, // 0x200: hires
+        0xD0, 0x01, // 0x202: draw a row of the font at I = 0
+        0xD0, 0x01, // 0x204: draw it again, in the same frame
+    });
+    for (0..3) |_| try machine.step();
+    try testing.expectEqual(@as(u12, 0x206), machine.pc);
+}
+
+// The SUPER-CHIP instructions.
+
+test "00FF switches to hires and 00FE back to lores, each clearing the screen" {
+    var machine: Machine = .init(0, .superchip);
+    try machine.loadRom(&.{
+        0x00, 0xFF, // 0x200: hires
+        0xA2, 0x0A, // 0x202: I = 0x20A, the sprite below
+        0x60, 0x01, // 0x204: V0 = 1
+        0xD0, 0x01, // 0x206: draw 1 row at (1, 1)
+        0x00, 0xFE, // 0x208: lores
+        0x80, // 0x20A: one pixel, in column 0
+    });
+    machine.display[0] = true;
+    try machine.step();
+    try testing.expect(machine.hires);
+    try testing.expect(std.mem.allEqual(bool, &machine.display, false));
+
+    // In hires a sprite pixel is one pixel of the screen.
+    for (0..3) |_| try machine.step();
+    try testing.expect(machine.pixel(1, 1));
+    try testing.expectEqual(@as(usize, 1), std.mem.countScalar(bool, &machine.display, true));
+    try testing.expect(!machine.fitsLores());
+
+    try machine.step();
+    try testing.expect(!machine.hires);
+    try testing.expect(std.mem.allEqual(bool, &machine.display, false));
+}
+
+test "mode_switch_clears decides whether a mode switch keeps the picture" {
+    var machine: Machine = .init(0, .superchip_legacy);
+    try machine.loadRom(&.{ 0x00, 0xFF }); // hires
+    machine.display[0] = true;
+    try machine.step();
+    try testing.expect(machine.hires);
+    try testing.expect(machine.display[0]);
+}
+
+/// A 16x16 sprite with its first and last columns lit: two bytes per row,
+/// 0x80 and 0x01.
+const edge_columns_sprite: [32]u8 = blk: {
+    var sprite: [32]u8 = undefined;
+    for (0..16) |row| {
+        sprite[2 * row] = 0x80;
+        sprite[2 * row + 1] = 0x01;
+    }
+    break :blk sprite;
+};
+
+test "DXY0 draws a 16x16 sprite, two bytes per row" {
+    const program = [_]u8{
+        0x00, 0xFF, // 0x200: hires
+        0xA2, 0x06, // 0x202: I = 0x206, the sprite below
+        0xD0, 0x00, // 0x204: draw the big sprite at (0, 0)
+    } ++ edge_columns_sprite;
+    const machine = try runWith(.superchip, &program, 3);
+    for (0..16) |y| {
+        try testing.expect(machine.pixel(0, y));
+        try testing.expect(machine.pixel(15, y));
+    }
+    try testing.expectEqual(@as(usize, 32), std.mem.countScalar(bool, &machine.display, true));
+}
+
+test "lores_dxy0_8x16 decides the size of DXY0 in lores" {
+    const program = [_]u8{
+        0xA2, 0x04, // 0x200: I = 0x204, the sprite below
+        0xD0, 0x00, // 0x202: draw the big sprite at (0, 0)
+    } ++ @as([32]u8, @splat(0xFF));
+    const modern = try runWith(.superchip, &program, 2);
+    try testing.expectEqual(@as(usize, 16 * 16), litLoresPixels(&modern));
+    const legacy = try runWith(.superchip_legacy, &program, 2);
+    try testing.expectEqual(@as(usize, 8 * 16), litLoresPixels(&legacy));
+}
+
+test "hires_vf_counts_rows decides what VF says after a draw in hires" {
+    const program = [_]u8{
+        0x00, 0xFF, // 0x200: hires
+        0xA2, 0x0A, // 0x202: I = 0x20A, the sprite below
+        0x60, 0x3E, // 0x204: V0 = 62, two rows from the bottom
+        0xD1, 0x03, // 0x206: draw 3 rows at (V1, V0) = (0, 62): the last one is cut off
+        0xD1, 0x03, // 0x208: draw them again, erasing the two rows on screen
+        0x80, 0x80, 0x80, // 0x20A: three rows of one pixel
+    };
+    // Counting rows: 1 cut off, then 2 erased and 1 cut off.
+    var legacy = try runWith(.superchip_legacy, &program, 4);
+    try testing.expectEqual(@as(u8, 1), legacy.v[0xF]);
+    try legacy.step();
+    try testing.expectEqual(@as(u8, 3), legacy.v[0xF]);
+    // Otherwise: nothing erased, then something erased.
+    var modern = try runWith(.superchip, &program, 4);
+    try testing.expectEqual(@as(u8, 0), modern.v[0xF]);
+    try modern.step();
+    try testing.expectEqual(@as(u8, 1), modern.v[0xF]);
+}
+
+/// Program for the lores scroll tests: draws one lores pixel at (0, 0), then
+/// runs `scroll`, a scroll instruction.
+fn loresScrollProgram(scroll: u8) [7]u8 {
+    return .{
+        0xA2, 0x06, // 0x200: I = 0x206, the sprite below
+        0xD0, 0x01, // 0x202: draw 1 row at (0, 0)
+        0x00, scroll, // 0x204: the scroll
+        0x80, // 0x206: one pixel, in column 0
+    };
+}
+
+test "00CN scrolls the picture down N pixels, or N hires pixels with half_pixel_scroll" {
+    const program = loresScrollProgram(0xC1);
+    const modern = try runWith(.superchip, &program, 3);
+    try testing.expect(!loresPixel(&modern, 0, 0));
+    try testing.expect(loresPixel(&modern, 0, 1));
+    try testing.expect(modern.fitsLores());
+
+    // Half a lores pixel: the block now straddles two lores rows.
+    const legacy = try runWith(.superchip_legacy, &program, 3);
+    try testing.expect(!legacy.pixel(0, 0));
+    try testing.expect(legacy.pixel(0, 1));
+    try testing.expect(legacy.pixel(0, 2));
+    try testing.expect(!legacy.fitsLores());
+}
+
+test "00FB scrolls the picture 4 pixels right, or 4 hires pixels with half_pixel_scroll" {
+    const program = loresScrollProgram(0xFB);
+    const modern = try runWith(.superchip, &program, 3);
+    try testing.expect(loresPixel(&modern, 4, 0));
+    try testing.expectEqual(@as(usize, 1), litLoresPixels(&modern));
+    const legacy = try runWith(.superchip_legacy, &program, 3);
+    try testing.expect(loresPixel(&legacy, 2, 0));
+    try testing.expectEqual(@as(usize, 1), litLoresPixels(&legacy));
+}
+
+test "00CN, 00FB and 00FC scroll by hires pixels in hires" {
+    var machine = try runWith(.superchip, &.{
+        0x00, 0xFF, // 0x200: hires
+        0xA2, 0x0E, // 0x202: I = 0x20E, the sprite below
+        0x60, 0x08, // 0x204: V0 = 8
+        0xD0, 0x01, // 0x206: draw 1 row at (8, 8)
+        0x00, 0xC3, // 0x208: scroll down 3
+        0x00, 0xFB, // 0x20A: scroll right 4
+        0x00, 0xFC, // 0x20C: scroll left 4
+        0x80, // 0x20E: one pixel, in column 0
+    }, 5);
+    try testing.expect(machine.pixel(8, 11));
+    try machine.step();
+    try testing.expect(machine.pixel(12, 11));
+    try machine.step();
+    try testing.expect(machine.pixel(8, 11));
+    try testing.expectEqual(@as(usize, 1), std.mem.countScalar(bool, &machine.display, true));
+}
+
+test "00FC drops the pixels pushed past the left edge" {
+    var machine: Machine = .init(0, .superchip);
+    try machine.loadRom(&.{ 0x00, 0xFC });
+    // Lores pixel (1, 0), which a scroll of 4 lores pixels pushes off the screen.
+    for (0..2) |y| {
+        for (2..4) |x| machine.display[y * hires_width + x] = true;
+    }
+    try machine.step();
+    try testing.expect(std.mem.allEqual(bool, &machine.display, false));
+}
+
+test "00FD ends the program and leaves pc on it" {
+    var machine: Machine = .init(0, .superchip);
+    try machine.loadRom(&.{ 0x00, 0xFD });
+    try testing.expectError(error.Exited, machine.step());
+    try testing.expectEqual(@as(u12, program_start), machine.pc);
+}
+
+test "FX30 points I at the big glyph for the low nibble of VX" {
+    const machine = try testRun(&.{ 0x60, 0x17, 0xF0, 0x30 }, 2);
+    try testing.expectEqual(font.bigGlyphAddress(0x7), machine.i);
+    try testing.expectEqualSlices(u8, font.big_data[70..80], machine.memory[machine.i..][0..10]);
 }

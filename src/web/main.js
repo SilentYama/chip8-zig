@@ -48,6 +48,10 @@ const QUIRK_BITS = {
   wrapSprites: 1 << 3,
   shiftReadsVy: 1 << 4,
   jumpWithVx: 1 << 5,
+  halfPixelScroll: 1 << 6,
+  modeSwitchClears: 1 << 7,
+  hiresVfCountsRows: 1 << 8,
+  loresDxy0_8x16: 1 << 9,
 };
 
 /**
@@ -58,7 +62,10 @@ const QUIRK_BITS = {
  * leaves I alone, and `shiftQuirks: true` shifts VX in place.
  */
 function archiveQuirks(options = {}) {
-  let bits = 0;
+  // Octo has no settings for the ways SUPER-CHIP on the HP 48 differs, and
+  // runs every program like a modern SUPER-CHIP, which clears the screen on
+  // a mode switch.
+  let bits = QUIRK_BITS.modeSwitchClears;
   if (options.logicQuirks) bits |= QUIRK_BITS.vfReset;
   if (!options.loadStoreQuirks) bits |= QUIRK_BITS.memoryIncrementsI;
   if (options.vBlankQuirks) bits |= QUIRK_BITS.displayWait;
@@ -125,6 +132,7 @@ const STOP_REASONS = {
   2: "calls COSMAC VIP machine code, which an emulator cannot run",
   3: "calls a subroutine, but the stack is full",
   4: "returns from a subroutine, but none was called",
+  5: "ends the program",
 };
 
 /** Keys the browser scrolls the page with. While a program plays and has the keyboard, they do nothing. */

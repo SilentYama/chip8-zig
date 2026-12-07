@@ -15,5 +15,6 @@ pub fn stopReason(err: chip8.Machine.StepError) []const u8 {
         error.MachineCodeCall => "calls COSMAC VIP machine code, which an emulator cannot run",
         error.StackOverflow => "calls a subroutine, but the stack is full",
         error.StackUnderflow => "returns from a subroutine, but none was called",
+        error.Exited => "ends the program",
     };
 }

@@ -72,15 +72,17 @@ fn profileNamed(name: []const u8) ?chip8.Quirks {
     if (std.mem.eql(u8, name, "vip")) return .cosmac_vip;
     if (std.mem.eql(u8, name, "octo")) return .octo;
     if (std.mem.eql(u8, name, "schip")) return .superchip;
+    if (std.mem.eql(u8, name, "schip-legacy")) return .superchip_legacy;
     return null;
 }
 
 fn exitWithUsage(program: []const u8) noreturn {
     std.debug.print(
-        \\usage: {s} [--headless] [--quirks vip|octo|schip] <rom.ch8>
+        \\usage: {s} [--headless] [--quirks vip|octo|schip|schip-legacy] <rom.ch8>
         \\  --quirks  the interpreter the ROM was written for: the COSMAC VIP (the
         \\            default), Octo, which most programs of the last decade
-        \\            expect, or SUPER-CHIP
+        \\            expect, SUPER-CHIP as modern interpreters run it, or
+        \\            SUPER-CHIP 1.1 as it ran on the HP 48
         \\
     , .{program});
     std.process.exit(2);

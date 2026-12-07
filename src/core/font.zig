@@ -1,8 +1,10 @@
-//! The built-in hexadecimal font: one 4x5-pixel glyph for each digit 0-F.
+//! The built-in fonts: a small hexadecimal font of 4x5-pixel glyphs, and
+//! SUPER-CHIP's big font of 8x10-pixel digits.
 //!
-//! Programs draw these glyphs to show numbers: FX29 points I at the glyph of
-//! the digit in VX, then DXY5 draws it. Each byte is one row of a glyph, and
-//! only its high 4 bits are pixels (bit 7 is the leftmost pixel).
+//! Programs draw these glyphs to show numbers: FX29 points I at the small
+//! glyph of the digit in VX and DXY5 draws it, FX30 points I at the big glyph
+//! and DXYA draws it. Each byte is one row of a glyph, bit 7 being the
+//! leftmost pixel; a small glyph uses only the high 4 bits of its rows.
 
 /// Where `Machine.init` stores the font. Any address below the program area
 /// works; 0x050 is the one most emulators and test ROMs assume.
@@ -31,9 +33,38 @@ pub const data = [16 * glyph_height]u8{
     0xF0, 0x80, 0xF0, 0x80, 0x80, // F
 };
 
+/// Where `Machine.init` stores the big font: right after the small one.
+pub const big_address: u16 = address + data.len;
+
+/// Rows per big glyph, which is also the distance in bytes between two.
+pub const big_glyph_height = 10;
+
+/// The big glyphs of SUPER-CHIP 1.1, the digits 0 to 9. SUPER-CHIP had none
+/// for A to F, so their places are blank, which is what a program that asks
+/// for one draws.
+pub const big_data: [16 * big_glyph_height]u8 = big_digits ++ @as([6 * big_glyph_height]u8, @splat(0));
+
+const big_digits = [10 * big_glyph_height]u8{
+    0x3C, 0x7E, 0xE7, 0xC3, 0xC3, 0xC3, 0xC3, 0xE7, 0x7E, 0x3C, // 0
+    0x18, 0x38, 0x58, 0x18, 0x18, 0x18, 0x18, 0x18, 0x18, 0x3C, // 1
+    0x3E, 0x7F, 0xC3, 0x06, 0x0C, 0x18, 0x30, 0x60, 0xFF, 0xFF, // 2
+    0x3C, 0x7E, 0xC3, 0x03, 0x0E, 0x0E, 0x03, 0xC3, 0x7E, 0x3C, // 3
+    0x06, 0x0E, 0x1E, 0x36, 0x66, 0xC6, 0xFF, 0xFF, 0x06, 0x06, // 4
+    0xFF, 0xFF, 0xC0, 0xC0, 0xFC, 0xFE, 0x03, 0xC3, 0x7E, 0x3C, // 5
+    0x3E, 0x7C, 0xE0, 0xC0, 0xFC, 0xFE, 0xC3, 0xC3, 0x7E, 0x3C, // 6
+    0xFF, 0xFF, 0x03, 0x06, 0x0C, 0x18, 0x30, 0x60, 0x60, 0x60, // 7
+    0x3C, 0x7E, 0xC3, 0xC3, 0x7E, 0x7E, 0xC3, 0xC3, 0x7E, 0x3C, // 8
+    0x3C, 0x7E, 0xC3, 0xC3, 0x7F, 0x3F, 0x03, 0x03, 0x3E, 0x7C, // 9
+};
+
 /// Address of the glyph for `digit`, the value FX29 loads into I.
 pub fn glyphAddress(digit: u4) u16 {
     return address + @as(u16, digit) * glyph_height;
+}
+
+/// Address of the big glyph for `digit`, the value FX30 loads into I.
+pub fn bigGlyphAddress(digit: u4) u16 {
+    return big_address + @as(u16, digit) * big_glyph_height;
 }
 
 test glyphAddress {
@@ -41,4 +72,11 @@ test glyphAddress {
     try std.testing.expectEqual(@as(u16, 0x050), glyphAddress(0x0));
     try std.testing.expectEqual(@as(u16, 0x05A), glyphAddress(0x2));
     try std.testing.expectEqual(@as(u16, 0x09B), glyphAddress(0xF));
+}
+
+test bigGlyphAddress {
+    const std = @import("std");
+    try std.testing.expectEqual(@as(u16, 0x0A0), bigGlyphAddress(0x0));
+    try std.testing.expectEqual(@as(u16, 0x0B4), bigGlyphAddress(0x2));
+    try std.testing.expectEqual(@as(u16, 0x136), bigGlyphAddress(0xF));
 }

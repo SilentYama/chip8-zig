@@ -24,6 +24,7 @@ const Status = enum(u32) {
     machine_code_call = 2,
     stack_overflow = 3,
     stack_underflow = 4,
+    exited = 5,
 };
 
 /// Address of the ROM buffer, for JavaScript to copy a ROM into.
@@ -39,7 +40,7 @@ export fn romBufferSize() u32 {
 /// Starts a fresh machine with the first `length` bytes of the ROM buffer as
 /// its program, `seed` for its random number generator and `quirks` for the
 /// behaviours that differ between interpreters, packed one bit per setting as
-/// `chip8.Quirks` lays them out (bit 0 vf_reset, up to bit 5 jump_with_vx).
+/// `chip8.Quirks` lays them out (bit 0 vf_reset, up to bit 9 lores_dxy0_8x16).
 /// Returns false if `length` is larger than the buffer.
 export fn load(length: u32, seed: u32, quirks: u32) bool {
     if (length > rom_buffer.len) return false;
@@ -58,6 +59,7 @@ export fn runFrame(instructions: u32) Status {
             error.MachineCodeCall => .machine_code_call,
             error.StackOverflow => .stack_overflow,
             error.StackUnderflow => .stack_underflow,
+            error.Exited => .exited,
         };
     }
     machine.tickTimers();
