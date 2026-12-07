@@ -10,7 +10,7 @@ The same core also builds to WebAssembly, for a browser page.
 - SUPER-CHIP - the 128x64 hires mode, scrolling, 16x16 sprites and the big font, as modern interpreters run them or as SUPER-CHIP 1.1 did on the HP 48, and the flag registers where games keep their high scores, saved between runs.
 - XO-CHIP - 64 KB of memory, two bit planes that make four colours, and sound patterns, which the browser page plays.
 - Tested - [Timendus' CHIP-8 test suite](https://github.com/Timendus/chip8-test-suite) runs in `zig build test`, every final screen compared with a reference.
-- Browser demo - the core in WebAssembly, in a pixel-art page with a light and a dark theme and nine free games.
+- Browser demo - the core in WebAssembly, in a pixel-art page with a light and a dark theme and eighteen free games for the three platforms.
 
 `ROADMAP.md` has what comes next.
 
@@ -68,10 +68,10 @@ CHIP-8 interpreters differ in a few details, the quirks, and a program runs as i
 `zig build web` builds the browser version into `zig-out/web/`: the emulator compiled to WebAssembly and the page around it.
 Browsers do not run WebAssembly in a page opened as a file, so serve that folder, for example with `py -m http.server -d zig-out/web` (or `python3 -m http.server -d zig-out/web`), and open <http://localhost:8000>.
 
-The page offers nine games as cartridges, CC0 programs from the [CHIP-8 Archive](https://johnearnest.github.io/chip8Archive/) listed in `src/web/cartridges/README.md`, and loads any other program from disk.
+The page offers eighteen games as cartridges, on a shelf for each platform, CC0 programs from the [CHIP-8 Archive](https://johnearnest.github.io/chip8Archive/) listed in `src/web/cartridges/README.md`, and loads any other program from disk.
 Until one is picked, the console runs its attract screen, a hires CHIP-8 program of its own that `src/web/attract.zig` builds from readable instructions and pixel-art glyphs.
-The archive has many more games, which load from disk too: the ones made for CHIP-8 and SUPER-CHIP run here, and those for XO-CHIP too, in four colours of the page's own.
-Each cartridge runs with the quirks its archive entry declares, and a program loaded from disk with Octo's.
+The archive has many more games, which load from disk too, for all three platforms.
+Each cartridge runs with the quirks its archive entry declares and, on XO-CHIP, in the colours it gives; a program loaded from disk runs with Octo's quirks, in four colours of the page's own.
 Programs play with the same keys as the terminal, or with the keypad on the page.
 The buzzer is a real tone there, lasting as long as the program asks, and an XO-CHIP program plays its own sound patterns at their pitch; the speaker grill switches the sound off and on.
 Above the screen the console names the program's platform, CHIP-8, SUPER-CHIP or XO-CHIP, as soon as the program runs its instructions, with its resolution; an XO-CHIP program shows its four colours under the screen, and the Save light comes on when a program saves its high score.

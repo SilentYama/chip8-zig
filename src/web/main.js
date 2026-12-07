@@ -102,12 +102,15 @@ const XO_CHIP = 2;
 
 /**
  * The cartridges on the page: CC0 games from the CHIP-8 Archive, copied into
- * cartridges/ (see the README there). `platform` is the archive's, a key of
- * PLATFORMS, and CHIP-8 when left out. `speed` is the instructions per frame
- * the archive recommends for each; `keys` names the keyboard keys the game
- * reads, as found in the ROM itself, with W A S D for keypad 5 7 8 9 and E
- * for 6, the layout these Octo games are made for. `archive` holds the quirk
- * options of the game's archive entry that differ from Octo's defaults.
+ * cartridges/ (see the README there), each on the shelf of its platform.
+ * `platform` is the archive's, a key of PLATFORMS, and CHIP-8 when left out.
+ * `speed` is the instructions per frame the archive recommends for each;
+ * `keys` names the keyboard keys the game reads, as found in the ROM itself
+ * or in its Octo source in the archive, with W A S D for keypad 5 7 8 9 and
+ * E for 6, the layout these Octo games are made for. `archive` holds the
+ * quirk options of the game's archive entry that differ from Octo's
+ * defaults. An XO-CHIP cartridge's `colors` are its archive entry's, as
+ * #rrggbb: the background, the first plane, the second plane and both.
  */
 const CARTRIDGES = [
   { file: "br8kout.ch8", title: "Br8kout", authors: "SharpenedSpoon", speed: 7, keys: "A and D move the paddle.", archive: {} },
@@ -121,15 +124,6 @@ const CARTRIDGES = [
     keys: "W jumps.",
     archive: { logicQuirks: true, clipQuirks: true, vBlankQuirks: true },
   },
-  {
-    file: "snake.ch8",
-    title: "Snake",
-    authors: "TimoTriisa",
-    platform: "superchip",
-    speed: 15,
-    keys: "W A S D start and steer. There are no walls: the snake comes back on the other side.",
-    archive: {},
-  },
   { file: "spacejam.ch8", title: "Spacejam!", authors: "WilliamDonnelly", speed: 100, keys: "Any key starts, then W A S D fly the ship.", archive: {} },
   {
     file: "fuse.ch8",
@@ -142,6 +136,87 @@ const CARTRIDGES = [
   { file: "outlaw.ch8", title: "Outlaw", authors: "JohnEarnest", speed: 15, keys: "W A S D move, E fires.", archive: {} },
   // The archive recommends 1000, at which the bullets are hard to follow.
   { file: "danm8ku.ch8", title: "Danm8ku", authors: "buffi", speed: 500, keys: "Any key starts, then W A S D dodge the bullets.", archive: {} },
+
+  {
+    file: "snake.ch8",
+    title: "Snake",
+    authors: "TimoTriisa",
+    platform: "superchip",
+    speed: 15,
+    keys: "W A S D start and steer. There are no walls: the snake comes back on the other side.",
+    archive: {},
+  },
+  {
+    file: "eaty.ch8",
+    title: "Eaty The Alien",
+    authors: "JohnEarnest",
+    platform: "superchip",
+    speed: 200,
+    keys: "W A S D move, E stretches Eaty's neck.",
+    archive: {},
+  },
+  { file: "blackrainbow.ch8", title: "Black Rainbow", authors: "JohnEarnest", platform: "superchip", speed: 20, keys: "W A S D move, X pauses.", archive: {} },
+  { file: "rockto.ch8", title: "Rockto", authors: "SupSuper", platform: "superchip", speed: 15, keys: "W A S D dig, 1 restarts the level.", archive: {} },
+  {
+    file: "octopeg.ch8",
+    title: "Octopeg",
+    authors: "Chromatophore",
+    platform: "superchip",
+    speed: 200,
+    keys: "W A S D aim, E fires, Q frees a ball that is stuck.",
+    archive: {},
+  },
+
+  {
+    file: "civiliz8n.ch8",
+    title: "Civiliz8n",
+    authors: "tann",
+    platform: "xochip",
+    speed: 100,
+    keys: "1 to 4 pick a game, then 1 2 3 choose a tile and Q W E A S D place it; R plays again.",
+    colors: ["#141421", "#754d27", "#738c3a", "#e2cb8a"],
+    archive: {},
+  },
+  {
+    file: "garlicscape.ch8",
+    title: "Into The GarlicScape",
+    authors: "JohnEarnest",
+    platform: "xochip",
+    speed: 1000,
+    keys: "W A S D move, E carries on.",
+    colors: ["#001000", "#e0ffff", "#7fffd4", "#7fffd4"],
+    archive: {},
+  },
+  {
+    file: "superneatboy.ch8",
+    title: "Super NeatBoy",
+    authors: "JohnEarnest",
+    platform: "xochip",
+    speed: 1000,
+    keys: "A and D run, E jumps.",
+    colors: ["#100010", "#e6e6fa", "#ff1493", "#ff1493"],
+    archive: { clipQuirks: true },
+  },
+  {
+    file: "skyward.ch8",
+    title: "Skyward",
+    authors: "tann and JackieKircher",
+    platform: "xochip",
+    speed: 1000,
+    keys: "1 starts, then A and D move, W jumps and jumps again in the air, S throws a spear.",
+    colors: ["#121212", "#4b636f", "#af2d3d", "#af2d3d"],
+    archive: { loadStoreQuirks: true },
+  },
+  {
+    file: "flutterby.ch8",
+    title: "Flutter By",
+    authors: "TomRintjema",
+    platform: "xochip",
+    speed: 7,
+    keys: "W and S fly up and down.",
+    colors: ["#0f380f", "#9bbc0f", "#8bac0f", "#306230"],
+    archive: {},
+  },
 ];
 
 /** Shell colours for the cartridges, taken in turn: the mockup's palette. */
@@ -178,7 +253,6 @@ const soundStateElement = document.getElementById("sound-state");
 const grillElement = document.getElementById("grill");
 const statusElement = document.getElementById("status");
 const themeButton = document.getElementById("theme-toggle");
-const cartridgeGrid = document.getElementById("cartridge-grid");
 const consoleElement = document.querySelector(".console");
 
 /** The cartridges' buttons, in the order of CARTRIDGES. */
@@ -210,7 +284,8 @@ const context = canvas.getContext("2d");
 const image = context.createImageData(canvas.width, canvas.height);
 /**
  * The screen's four colours as [r, g, b], by a pixel's colour number (its
- * first plane's bit plus twice its second's), read from the theme's CSS.
+ * first plane's bit plus twice its second's), read from the console's CSS
+ * (see `readPalette`).
  */
 let palette = [
   [0, 0, 0],
@@ -251,9 +326,18 @@ async function start() {
   requestAnimationFrame(frameLoop);
 }
 
-/** Adds a cartridge for each entry of CARTRIDGES after the load slot, which stays first in the grid. */
+/**
+ * Puts a cartridge for each entry of CARTRIDGES on the shelf of its platform,
+ * after the load slot on the CHIP-8 shelf. The shell colours start over on
+ * each shelf, so every shelf opens with the same ones.
+ */
 function buildCartridges() {
-  CARTRIDGES.forEach((cartridge, index) => {
+  const onShelf = new Map();
+  for (const cartridge of CARTRIDGES) {
+    const platform = PLATFORMS[declaredPlatform(cartridge)].key;
+    const index = onShelf.get(platform) ?? 0;
+    onShelf.set(platform, index + 1);
+
     const button = document.createElement("button");
     button.type = "button";
     button.className = "cartridge";
@@ -268,17 +352,30 @@ function buildCartridges() {
     const label = document.createElement("span");
     label.className = "cartridge-label";
     label.textContent = cartridge.title;
+    const foot = document.createElement("span");
+    foot.className = "cartridge-foot";
+    foot.setAttribute("aria-hidden", "true");
     const dots = document.createElement("span");
     dots.className = "cartridge-dots";
-    dots.setAttribute("aria-hidden", "true");
     dots.append(...Array.from({ length: 3 }, () => document.createElement("span")));
-    body.append(label, dots);
+    foot.append(dots);
+    if (cartridge.colors) {
+      const swatches = document.createElement("span");
+      swatches.className = "cartridge-palette";
+      for (const color of cartridge.colors) {
+        const swatch = document.createElement("span");
+        swatch.style.background = color;
+        swatches.append(swatch);
+      }
+      foot.append(swatches);
+    }
+    body.append(label, foot);
     button.append(lip, body);
 
     button.addEventListener("click", () => insertCartridge(cartridge));
     cartridgeButtons.push(button);
-    cartridgeGrid.append(button);
-  });
+    document.querySelector(`.cartridge-grid[data-platform="${platform}"]`).append(button);
+  }
 }
 
 async function insertCartridge(cartridge) {
@@ -360,8 +457,30 @@ function wireTheme() {
 
 function showTheme() {
   themeButton.textContent = root.dataset.theme === "dark" ? "Light theme" : "Dark theme";
-  const style = getComputedStyle(root);
-  palette = ["--screen", "--pixel", "--plane-2", "--plane-both"].map((name) => hexToRgb(style.getPropertyValue(name)));
+  readPalette();
+}
+
+/**
+ * Puts the screen in a cartridge's four `colors`, or back in the console's
+ * own when there are none: as the console's --palette-N variables, which the
+ * screen's background and the swatches under it read, and the canvas through
+ * `readPalette`.
+ */
+function applyPalette(colors) {
+  for (let i = 0; i < 4; i++) {
+    if (colors) {
+      consoleElement.style.setProperty(`--palette-${i}`, colors[i]);
+    } else {
+      consoleElement.style.removeProperty(`--palette-${i}`);
+    }
+  }
+  readPalette();
+}
+
+/** Reads the screen's four colours for the canvas from the console's CSS. */
+function readPalette() {
+  const style = getComputedStyle(consoleElement);
+  palette = [0, 1, 2, 3].map((i) => hexToRgb(style.getPropertyValue(`--palette-${i}`)));
 }
 
 /**
@@ -472,6 +591,7 @@ function loadProgram(name, bytes, cartridge = null) {
 
   attracting = false;
   program = { name, bytes, cartridge, flagsKey: flagsKey(bytes), platform: declaredPlatform(cartridge) };
+  applyPalette(cartridge?.colors);
   restoreFlags();
   slotElement.textContent = name;
   CARTRIDGES.forEach((entry, index) => {

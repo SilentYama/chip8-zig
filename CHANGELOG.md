@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-07
+
+### Added
+
+- **SUPER-CHIP and XO-CHIP cartridges** - ten more games from the CHIP-8 Archive: Eaty The Alien, Black Rainbow, Rockto and Octopeg for SUPER-CHIP, and Civiliz8n, Into The GarlicScape, Super NeatBoy, Skyward and Flutter By for XO-CHIP, each XO-CHIP one in its own colours.
+
+### Changed
+
+- **Cartridge shelves** - the cartridges sit on a shelf for each platform, Snake among the SUPER-CHIP ones, and an XO-CHIP cartridge shows its four colours.
+- **Loading from disk** - the load slot takes .sc8 and .xo8 files as well as .ch8.
+
 ## [0.10.0] - 2026-12-07
 
 ### Added

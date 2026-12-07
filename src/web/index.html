@@ -98,24 +98,45 @@
         </div>
       </section>
 
-      <p class="status" id="status" role="status">Load a CHIP-8 program (.ch8) to start.</p>
+      <p class="status" id="status" role="status">Pick a cartridge, or load a program from disk.</p>
     </div>
 
     <section class="cartridges" id="cartridges" aria-labelledby="cartridges-title">
       <div class="cartridges-head">
         <h2 id="cartridges-title">Cartridges</h2>
-        <span>Pick one, or load your own .ch8 file.</span>
+        <span>Pick one, or load your own program.</span>
       </div>
-      <!-- The load slot comes first; main.js adds a cartridge for each program in its list after it. -->
-      <div class="cartridge-grid" id="cartridge-grid">
-        <label class="cartridge-load">
-          <input type="file" id="rom-file" accept=".ch8,.c8">
-          + Load<br>.ch8
-        </label>
-      </div>
+      <!-- A shelf per platform: main.js puts each cartridge of its list on the shelf of its platform. -->
+      <section class="shelf" aria-labelledby="shelf-chip8">
+        <div class="shelf-head">
+          <h3 id="shelf-chip8">CHIP-8</h3>
+          <span>64×32 and the original instructions.</span>
+        </div>
+        <div class="cartridge-grid" data-platform="chip8">
+          <!-- The load slot comes first, and takes a program for any of the platforms. -->
+          <label class="cartridge-load">
+            <input type="file" id="rom-file" accept=".ch8,.c8,.sc8,.xo8">
+            + Load<br>.ch8 .sc8<br>.xo8
+          </label>
+        </div>
+      </section>
+      <section class="shelf" aria-labelledby="shelf-superchip">
+        <div class="shelf-head">
+          <h3 id="shelf-superchip">SUPER-CHIP</h3>
+          <span>128×64, scrolling, big sprites and saved high scores.</span>
+        </div>
+        <div class="cartridge-grid" data-platform="superchip"></div>
+      </section>
+      <section class="shelf" aria-labelledby="shelf-xochip">
+        <div class="shelf-head">
+          <h3 id="shelf-xochip">XO-CHIP</h3>
+          <span>128×64 in four colours, sound patterns and 64 KB of memory.</span>
+        </div>
+        <div class="cartridge-grid" data-platform="xochip"></div>
+      </section>
       <p class="cartridges-note">
         These games come from the <a href="https://johnearnest.github.io/chip8Archive/" target="_blank" rel="noopener">CHIP-8 Archive</a>, free to share under CC0.
-        The archive has many more, and the CHIP-8 and SUPER-CHIP ones load from disk too.
+        Each one runs with the quirks its archive entry declares and, on XO-CHIP, in its colours; the archive has many more, which load from disk too.
       </p>
     </section>
 

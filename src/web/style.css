@@ -37,6 +37,14 @@
   --plane-2: #ff5a36;
   --plane-both: #efe6d2;
   --cap: #efe6d2;
+  /* The screen's four colours, by the planes a pixel is lit on: the
+     console's own, unless an XO-CHIP cartridge brings its archive entry's,
+     which main.js sets on the console. The lights and keys keep the
+     console's amber, whatever colours the program draws in. */
+  --palette-0: var(--screen);
+  --palette-1: var(--pixel);
+  --palette-2: var(--plane-2);
+  --palette-3: var(--plane-both);
 
   --pixel-font: "Press Start 2P", ui-monospace, monospace;
   --text-font: "VT323", ui-monospace, monospace;
@@ -276,24 +284,24 @@ h1 {
 }
 
 .swatches span:nth-child(1) {
-  background: var(--screen);
+  background: var(--palette-0);
 }
 
 .swatches span:nth-child(2) {
-  background: var(--pixel);
+  background: var(--palette-1);
 }
 
 .swatches span:nth-child(3) {
-  background: var(--plane-2);
+  background: var(--palette-2);
 }
 
 .swatches span:nth-child(4) {
-  background: var(--plane-both);
+  background: var(--palette-3);
 }
 
 .screen {
   position: relative;
-  background: var(--screen);
+  background: var(--palette-0);
 }
 
 /* The screen holds the keyboard while a program plays. On the dark bezel the
@@ -534,7 +542,28 @@ h1 {
 .cartridges {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 36px;
+}
+
+/* A shelf per platform: its name and what the platform adds over a dotted
+   rule, then its cartridges. */
+.shelf {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.shelf-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  align-items: baseline;
+  padding-bottom: 12px;
+  border-bottom: 4px dotted var(--rule);
+}
+
+.shelf-head span {
+  color: var(--muted);
 }
 
 .cartridges-head {
@@ -545,7 +574,8 @@ h1 {
   justify-content: space-between;
 }
 
-h2 {
+h2,
+h3 {
   margin: 0;
   font-family: var(--pixel-font);
   font-size: 14px;
@@ -553,13 +583,16 @@ h2 {
   text-transform: uppercase;
 }
 
+h3 {
+  font-size: 11px;
+}
+
 .cartridges-head span {
   color: var(--muted);
 }
 
-/* Five to a row, the load slot and nine cartridges making two full rows;
-   fewer columns on narrower screens. Rows are of equal height, so every
-   cartridge matches whatever row it lands in. */
+/* Five to a row, fewer on narrower screens. Rows are of equal height, so
+   every cartridge matches whatever row it lands in. */
 .cartridge-grid {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -631,7 +664,17 @@ h2 {
   text-transform: uppercase;
 }
 
-.cartridge-dots {
+/* The foot of the body: the contact dots, and an XO-CHIP cartridge's four
+   colours on the right. */
+.cartridge-foot {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.cartridge-dots,
+.cartridge-palette {
   display: flex;
   gap: 4px;
 }
@@ -640,6 +683,18 @@ h2 {
   width: 8px;
   height: 8px;
   background: var(--ink);
+}
+
+.cartridge-palette {
+  gap: 6px;
+  padding-right: 2px;
+}
+
+/* Colours set per swatch by main.js, outlined so a dark one shows on any shell. */
+.cartridge-palette span {
+  width: 8px;
+  height: 8px;
+  box-shadow: 0 0 0 2px var(--ink);
 }
 
 /* The cartridge in the slot has its first dot lit, like the power light. */
