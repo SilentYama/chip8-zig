@@ -1,8 +1,11 @@
 {
-  // Debugging with F5. On Windows, Zig writes its debug information as a PDB
-  // file next to the executable, the format the Visual Studio debugger reads,
-  // so the C/C++ extension's `cppvsdbg` debugger works on Zig code as it does
-  // on C++: breakpoints, stepping, locals and watches.
+  // Debugging with F5, through the C/C++ extension, with one configuration per
+  // OS: pick the one for this machine in the Run and Debug view. On Windows,
+  // Zig writes its debug information as a PDB file next to the executable, the
+  // format the Visual Studio debugger (`cppvsdbg`) reads; on macOS it leaves
+  // DWARF in the object files, which LLDB (`cppdbg` in lldb mode) finds
+  // through the executable's debug map. Either way Zig code gets breakpoints,
+  // stepping, locals and watches as C++ does.
   "version": "0.2.0",
   "configurations": [
     {
@@ -19,6 +22,19 @@
       // key releases, and stopping the debugger there kills the program
       // before it can restore the terminal, leaving the panel unusable.
       "console": "newExternalWindow"
+    },
+    {
+      "name": "Debug chip8 (macOS)",
+      "type": "cppdbg",
+      "request": "launch",
+      "program": "${workspaceFolder}/zig-out/bin/chip8",
+      "args": ["${input:romPath}"],
+      "cwd": "${workspaceFolder}",
+      // The C/C++ extension drives LLDB through the lldb-mi it bundles.
+      "MIMode": "lldb",
+      "preLaunchTask": "zig build",
+      // A Terminal window of its own, for the same reasons as on Windows.
+      "externalConsole": true
     }
   ],
   "inputs": [
