@@ -47,6 +47,11 @@ The browser page's JavaScript and CSS are checked with [Biome](https://biomejs.d
 
 ## Playing in the terminal
 
+<p>
+  <img src="docs/terminal-attract.png" width="49%" alt="The terminal UI in Windows Terminal on its attract screen: CHIP-8.ZIG on a plate over rays, and PICK A CARTRIDGE under it.">
+  <img src="docs/terminal-cartridges.png" width="49%" alt="The terminal UI's cartridges: the eight CHIP-8 games as coloured tiles, Br8kout framed in amber, with its authors and keys below.">
+</p>
+
 `chip8` on its own shows the attract screen of the browser page, in a lores version of its own in a terminal smaller than 130x36, then on any key offers the page's eighteen games, as cartridges on a page per platform. The arrows choose one, moving on to the next page past the edge of one, Tab turns to the next platform, and Enter plays the game with the speed and quirks of its CHIP-8 Archive entry and, on XO-CHIP, in its colours.
 `Esc` comes back to the cartridges, and `Esc` there quits.
 `chip8 path/to/rom.ch8` plays a ROM of your own instead, with Octo's quirks unless `--quirks` names others (see Quirks below), until `Esc` quits.

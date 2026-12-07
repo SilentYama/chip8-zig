@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.12.10] - 2026-12-07
+
+### Changed
+
+- **README** - shows the terminal UI too, in two screenshots from Windows Terminal: the attract screen and the cartridges.
+
 ## [0.12.9] - 2026-12-07
 
 ### Changed
