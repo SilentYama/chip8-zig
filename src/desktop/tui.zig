@@ -1,8 +1,8 @@
 //! The terminal UI: runs the machine at 60 frames per second and draws its
 //! screen in the terminal through libvaxis. It plays a program from a file,
-//! or offers the cartridges (`Picker.zig`) and plays the one picked, coming
-//! back to them when the game ends. It works on the alternate screen, so the
-//! shell comes back as it was on exit.
+//! or shows the attract screen, then offers the cartridges (`Picker.zig`)
+//! and plays the one picked, coming back to them when the game ends. It
+//! works on the alternate screen, so the shell comes back as it was on exit.
 //!
 //! A terminal cell is about twice as tall as it is wide, so each cell shows
 //! two pixels stacked: the upper half block "▀", coloured with the top pixel
@@ -25,6 +25,7 @@ const shared = @import("shared.zig");
 
 const Display = chip8.Display;
 const Machine = chip8.Machine;
+const attract = cartridges.attract;
 
 /// The events the UI reacts to; libvaxis delivers only the kinds named here.
 const Event = union(enum) {
@@ -126,8 +127,9 @@ const Size = enum {
 pub const Session = union(enum) {
     /// A program from a file, until the user quits.
     file: Program,
-    /// The cartridges: the picker, then the game picked, and the picker
-    /// again when the user leaves the game.
+    /// The cartridges: the attract screen until a key is pressed, then the
+    /// picker, the game picked, and the picker again when the user leaves
+    /// the game.
     cartridges,
 };
 
@@ -215,7 +217,7 @@ fn play(io: Io, gpa: Allocator, arena: Allocator, environ_map: *std.process.Envi
     };
     switch (session) {
         .file => |program| try ui.start(program),
-        .cartridges => {},
+        .cartridges => ui.startAttract(),
     }
     const clock: Io.Clock = .awake;
     var next_frame = clock.now(io);
@@ -260,7 +262,7 @@ const Ui = struct {
     /// cartridges' tiles are then drawn with characters alone.
     monochrome: bool,
     /// What the frames show.
-    showing: enum { picker, program } = .picker,
+    showing: enum { attract, picker, program } = .picker,
     picker: Picker = .{},
     /// The program shown, or the last one, set by `start` with its machine.
     program: Program = undefined,
@@ -307,6 +309,18 @@ const Ui = struct {
         self.showing = .program;
     }
 
+    /// Runs the attract screen, the console's own program, until a key is
+    /// pressed.
+    fn startAttract(self: *Ui) void {
+        self.machine = .init(0, attract.quirks);
+        // Cannot fail: the program is a little over a kilobyte.
+        self.machine.loadRom(attract.rom) catch unreachable;
+        self.speed = attract.speed;
+        self.colors = palette;
+        self.stopped = null;
+        self.showing = .attract;
+    }
+
     /// Starts the cartridge chosen in the picker.
     fn startChosen(self: *Ui) !void {
         const index = self.picker.chosen();
@@ -339,6 +353,10 @@ const Ui = struct {
         if (key.matches('c', .{ .ctrl = true })) return false;
 
         switch (self.showing) {
+            .attract => {
+                if (key.matches(vaxis.Key.escape, .{})) return false;
+                self.showing = .picker;
+            },
             .picker => {
                 if (key.matches(vaxis.Key.escape, .{})) return false;
                 if (key.matchesAny(&.{ vaxis.Key.enter, vaxis.Key.space }, .{})) {
@@ -366,12 +384,13 @@ const Ui = struct {
         return true;
     }
 
-    /// Runs one frame of the program shown: its instructions with the keys
-    /// held at the frame's start, then one tick of the timers, then a save of
-    /// the flags if it changed them. Returns whether to ring the bell.
+    /// Runs one frame of the program shown, the attract screen's or a game:
+    /// its instructions with the keys held at the frame's start, then one
+    /// tick of the timers, then a save of the flags if it changed them.
+    /// Returns whether to ring the bell.
     fn runFrame(self: *Ui) bool {
         defer self.keypad.endFrame();
-        if (self.showing != .program) return false;
+        if (self.showing == .picker) return false;
 
         if (self.stopped == null) {
             self.keypad.apply(&self.machine);
@@ -396,7 +415,6 @@ const Ui = struct {
     fn draw(self: *Ui, win: vaxis.Window) void {
         win.clear();
 
-        const picking = self.showing == .picker;
         const size: Size = if (Size.large.fits(win))
             .large
         else if (Size.small.fits(win))
@@ -406,6 +424,10 @@ const Ui = struct {
             _ = win.printSegment(.{ .text = text }, .{ .wrap = .word });
             return;
         };
+        // The attract screen's small letters blur at half size, so a terminal
+        // too small for it goes straight on to the cartridges.
+        if (self.showing == .attract and size == .small) self.showing = .picker;
+        const picking = self.showing == .picker;
 
         const layout_width = size.layoutWidth();
         const left = (win.width - layout_width) / 2;
@@ -440,6 +462,10 @@ const Ui = struct {
                 .col_offset = left + (layout_width - @as(u16, note.len)) / 2,
                 .wrap = .none,
             });
+        }
+        if (self.showing == .attract) {
+            _ = status.printSegment(.{ .text = "Any key shows the cartridges   Esc quits" }, .{ .wrap = .none });
+            return;
         }
         const leave = if (self.has_picker) "Esc back" else "Esc to quit";
         if (self.stopped) |err| {

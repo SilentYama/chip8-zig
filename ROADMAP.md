@@ -15,7 +15,7 @@ Status: `[ ]` to do · `[~]` in progress · `[x]` done (then swept to the archiv
   - [x] Cartridge picker in the terminal UI, back to it with Esc.
   - [x] Monochrome drawing under `NO_COLOR`: lit pixels as block characters and tiles with an outline, since without colours the screen shows nothing.
   - [x] Hires in a terminal smaller than 130x36, scaled down to lores, so the hires games play in a default-sized window.
-  - [ ] Attract screen in the terminal before the picker.
+  - [x] Attract screen in the terminal before the picker.
   - [ ] Files from disk run with Octo's quirks, as in the page.
 - [ ] REPO - **Wording past CHIP-8** - once XO-CHIP runs, check the texts that still speak of CHIP-8 alone; the name chip8-zig stays, and the README says the project began as a CHIP-8 emulator.
 - [ ] REPO - **Publication** - the repository goes public once the browser demo works locally.

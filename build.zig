@@ -78,17 +78,25 @@ pub fn build(b: *std.Build) void {
     // Browsers do not load WebAssembly into a page opened from a file, so
     // that folder is meant to be served: `py -m http.server -d zig-out/web`.
     const wasm_target = b.resolveTargetQuery(.{ .cpu_arch = .wasm32, .os_tag = .freestanding });
+    // A module is built for one target, so the browser gets its own instance
+    // of the core, from the same source, and of the cartridges module, for
+    // the attract screen; the page fetches the cartridges themselves.
+    const wasm_core = b.createModule(.{
+        .root_source_file = b.path("src/core/root.zig"),
+        .target = wasm_target,
+        .optimize = optimize,
+    });
     const web_module = b.createModule(.{
         .root_source_file = b.path("src/web/main.zig"),
         .target = wasm_target,
         .optimize = optimize,
         .imports = &.{
-            // A module is built for one target, so the browser gets its own
-            // instance of the core, from the same source.
-            .{ .name = "chip8", .module = b.createModule(.{
-                .root_source_file = b.path("src/core/root.zig"),
+            .{ .name = "chip8", .module = wasm_core },
+            .{ .name = "cartridges", .module = b.createModule(.{
+                .root_source_file = b.path("src/cartridges/root.zig"),
                 .target = wasm_target,
                 .optimize = optimize,
+                .imports = &.{.{ .name = "chip8", .module = wasm_core }},
             }) },
         },
     });
@@ -154,19 +162,10 @@ pub fn build(b: *std.Build) void {
     const test_step = b.step("test", "Run the unit tests and the test ROM suite");
     test_step.dependOn(&b.addRunArtifact(core_tests).step);
     test_step.dependOn(&b.addRunArtifact(desktop_tests).step);
-    // Among them, each cartridge plays a while on the core with its quirks.
+    // Among them, each cartridge plays a while on the core with its quirks,
+    // and the attract screen, a CHIP-8 program built in Zig, runs its own.
     test_step.dependOn(&b.addRunArtifact(cartridges_tests).step);
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = cartridges_json.root_module })).step);
-
-    // The page's attract screen is a CHIP-8 program built in Zig. The page's
-    // module is wasm32, so the program's test runs it on a native core.
-    const attract = b.createModule(.{
-        .root_source_file = b.path("src/web/attract.zig"),
-        .target = target,
-        .optimize = optimize,
-        .imports = &.{.{ .name = "chip8", .module = core }},
-    });
-    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = attract })).step);
 
     // The test ROM suite runs Timendus' test ROMs on the core and compares
     // each final screen with a reference in `tests/screens/`.
@@ -211,7 +210,6 @@ pub fn build(b: *std.Build) void {
     check_step.dependOn(&core_tests_check.step);
     check_step.dependOn(&desktop_tests_check.step);
     check_step.dependOn(&rom_suite_check.step);
-    check_step.dependOn(&b.addTest(.{ .root_module = attract }).step);
     check_step.dependOn(&b.addTest(.{ .root_module = cartridges }).step);
     check_step.dependOn(&b.addTest(.{ .root_module = cartridges_json.root_module }).step);
     check_step.dependOn(&addWasm(b, web_module).step);

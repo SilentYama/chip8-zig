@@ -8,9 +8,16 @@
 //! A new cartridge runs a while in the core with its quirks before it joins,
 //! as the test at the end does, and stays out if it needs an archive option
 //! the frontends cannot follow, such as a rotated screen.
+//!
+//! Beside them is `attract`, the console's own program, which both
+//! frontends run until a cartridge is picked.
 
 const std = @import("std");
 const chip8 = @import("chip8");
+
+/// The attract screen: the program the frontends run until a cartridge is
+/// picked, with the quirks and speed to run it at.
+pub const attract = @import("attract.zig");
 
 /// The quirk options of a CHIP-8 Archive entry, named after Octo's settings
 /// (`logicQuirks` becomes `logic_quirks`), each false unless the entry sets
@@ -234,6 +241,11 @@ pub const roms: [all.len][]const u8 = blk: {
 };
 
 const testing = std.testing;
+
+test {
+    // Pulls the attract screen's own test into this module's.
+    _ = attract;
+}
 
 test "the shelves follow the order of the platforms" {
     for (all[0 .. all.len - 1], all[1..]) |cartridge, next| {

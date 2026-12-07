@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.12.4] - 2026-12-07
+
+### Added
+
+- **Attract screen in the terminal** - `chip8` with no ROM opens on the browser page's attract screen, and any key goes on to the cartridges; a terminal too small to show it whole goes straight to them.
+
 ## [0.12.3] - 2026-12-07
 
 ### Changed

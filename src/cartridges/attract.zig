@@ -1,5 +1,6 @@
-//! The page's attract screen: a CHIP-8 program of our own that runs until a
-//! cartridge is picked, like an arcade cabinet waiting for a coin. In
+//! The console's attract screen, in the page and in the terminal: a CHIP-8
+//! program of our own that runs until a cartridge is picked, like an arcade
+//! cabinet waiting for a coin. In
 //! SUPER-CHIP's 128x64 hires it draws the emulator's name on a plate over
 //! rays, and blinks "PICK A CARTRIDGE" under it.
 //!

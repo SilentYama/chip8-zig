@@ -7,7 +7,7 @@
 //! the canvas and the audio, and calls `runFrame` 60 times per second.
 
 const chip8 = @import("chip8");
-const attract = @import("attract.zig");
+const attract = @import("cartridges").attract;
 
 const Display = chip8.Display;
 const Machine = chip8.Machine;
@@ -69,8 +69,8 @@ export fn profileQuirks(index: u32) u32 {
     return profiles[@min(index, profiles.len - 1)].toBits();
 }
 
-/// Starts a fresh machine running the attract screen (see attract.zig), the
-/// page's own program, until `load` starts one of the user's.
+/// Starts a fresh machine running the attract screen (src/cartridges/attract.zig),
+/// the console's own program, until `load` starts one of the user's.
 export fn loadAttract() void {
     machine = .init(0, attract.quirks);
     platform_seen = .chip8;

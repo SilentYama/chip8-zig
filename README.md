@@ -34,7 +34,7 @@ The browser page's JavaScript and CSS are checked with [Biome](https://biomejs.d
 
 ## Playing in the terminal
 
-`chip8` on its own offers the eighteen games of the browser page, as cartridges on a page per platform: the arrows choose one, moving on to the next page past the edge of one, Tab turns to the next platform, and Enter plays the game with the speed and quirks of its CHIP-8 Archive entry and, on XO-CHIP, in its colours.
+`chip8` on its own shows the attract screen of the browser page, then on any key offers the page's eighteen games, as cartridges on a page per platform; a terminal too small for the attract screen goes straight to the cartridges. The arrows choose one, moving on to the next page past the edge of one, Tab turns to the next platform, and Enter plays the game with the speed and quirks of its CHIP-8 Archive entry and, on XO-CHIP, in its colours.
 `Esc` comes back to the cartridges, and `Esc` there quits.
 `chip8 path/to/rom.ch8` plays a ROM of your own instead, until `Esc` quits.
 Either way it runs in the terminal you start it from, which needs 66x20 cells and true colour; with 130x36 cells it draws every screen twice as large and every pixel of SUPER-CHIP's hires mode, which a smaller terminal shows at half size, each 2x2 block of pixels as one, with a note on the frame.
@@ -76,7 +76,7 @@ CHIP-8 interpreters differ in a few details, the quirks, and a program runs as i
 Browsers do not run WebAssembly in a page opened as a file, so serve that folder, for example with `py -m http.server -d zig-out/web` (or `python3 -m http.server -d zig-out/web`), and open <http://localhost:8000>.
 
 The page offers eighteen games as cartridges, on a shelf for each platform, CC0 programs from the [CHIP-8 Archive](https://johnearnest.github.io/chip8Archive/) listed in `src/cartridges/README.md`, and loads any other program from disk.
-Until one is picked, the console runs its attract screen, a hires CHIP-8 program of its own that `src/web/attract.zig` builds from readable instructions and pixel-art glyphs.
+Until one is picked, the console runs its attract screen, a hires CHIP-8 program of its own that `src/cartridges/attract.zig` builds from readable instructions and pixel-art glyphs.
 The archive has many more games, which load from disk too, for all three platforms.
 Each cartridge runs with the quirks its archive entry declares and, on XO-CHIP, in the colours it gives; a program loaded from disk runs with Octo's quirks, in four colours of the page's own.
 The Machine button opens the settings of the program in the slot, over the page: one of the quirk profiles or settings of your own, and its four colours, kept for that program in the browser.
@@ -102,7 +102,7 @@ After a change that should alter a final screen, `zig build test -Dupdate-screen
 - `src/core/` - the emulation core, with no dependency on a window, audio or the operating system, so the same code can back every frontend.
 - `src/desktop/` - the terminal frontend.
 - `src/web/` - the browser frontend: the WebAssembly side in Zig, and the page that drives it.
-- `src/cartridges/` - the games the frontends offer, with their list.
+- `src/cartridges/` - the games the frontends offer, with their list, and the attract screen.
 - `tests/` - the test ROM suite and its reference screens.
 
 ## References
