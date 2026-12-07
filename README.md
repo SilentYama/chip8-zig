@@ -8,11 +8,11 @@ The same core also builds to WebAssembly, for a browser page.
 - Terminal UI - a full-screen terminal program built on [libvaxis](https://github.com/rockorager/libvaxis), with adjustable speed and a headless mode for scripts.
 - Classic CHIP-8 - every original instruction except 0NNN, which called the COSMAC VIP's own machine code, with quirk profiles for the COSMAC VIP, Octo and SUPER-CHIP, so a CHIP-8 program behaves as it did on the interpreter it was written for.
 - SUPER-CHIP - the 128x64 hires mode, scrolling, 16x16 sprites and the big font, as modern interpreters run them or as SUPER-CHIP 1.1 did on the HP 48, and the flag registers where games keep their high scores, saved between runs.
-- XO-CHIP - 64 KB of memory and two bit planes that make four colours.
+- XO-CHIP - 64 KB of memory, two bit planes that make four colours, and sound patterns, which the browser page plays.
 - Tested - [Timendus' CHIP-8 test suite](https://github.com/Timendus/chip8-test-suite) runs in `zig build test`, every final screen compared with a reference.
 - Browser demo - the core in WebAssembly, in a pixel-art page with a light and a dark theme and nine free games.
 
-XO-CHIP's sound patterns (F002, FX3A) do not play yet, and a program that uses them stops there; `ROADMAP.md` has what comes next.
+`ROADMAP.md` has what comes next.
 
 CHIP-8 is a small virtual machine from the 1970s, made so that games could be written once and run on the hobby computers of the time, starting with the COSMAC VIP.
 It has 4 KiB of memory, 16 registers, a 64x32 monochrome screen and a 16-key hexadecimal keypad, which makes it the usual first step into emulation.
@@ -47,7 +47,7 @@ A 0 B F     Z X C V
 Many games check whether a key is held, so the terminal should report key releases: Windows Terminal does, and so does a terminal with the kitty keyboard protocol, such as kitty, foot or Ghostty.
 In other terminals, the VS Code terminal panel among them, a key counts as released shortly after its last press, and holding it down relies on the key repeat.
 
-The CHIP-8 buzzer rings the terminal bell once at the start of each sound, since a bell cannot last; the terminal's settings decide whether the bell plays a sound or flashes the window.
+The CHIP-8 buzzer rings the terminal bell once at the start of each sound, since a bell cannot last; the terminal's settings decide whether the bell plays a sound or flashes the window. XO-CHIP's sound patterns ring the same bell.
 
 A SUPER-CHIP game that keeps its high score in the flag registers (FX75, FX85) finds it again the next time: the terminal saves them in a file per ROM under `%APPDATA%\chip8-zig` on Windows, `~/Library/Application Support/chip8-zig` on macOS and `~/.local/share/chip8-zig` (or `$XDG_DATA_HOME/chip8-zig`) elsewhere.
 
@@ -70,10 +70,10 @@ Browsers do not run WebAssembly in a page opened as a file, so serve that folder
 
 The page offers nine games as cartridges, CC0 programs from the [CHIP-8 Archive](https://johnearnest.github.io/chip8Archive/) listed in `src/web/cartridges/README.md`, and loads any other program from disk.
 Until one is picked, the console runs its attract screen, a hires CHIP-8 program of its own that `src/web/attract.zig` builds from readable instructions and pixel-art glyphs.
-The archive has many more games, which load from disk too: the ones made for CHIP-8 and SUPER-CHIP run here, and those for XO-CHIP that make no sound patterns, in four colours of the page's own.
+The archive has many more games, which load from disk too: the ones made for CHIP-8 and SUPER-CHIP run here, and those for XO-CHIP too, in four colours of the page's own.
 Each cartridge runs with the quirks its archive entry declares, and a program loaded from disk with Octo's.
 Programs play with the same keys as the terminal, or with the keypad on the page.
-The buzzer is a real tone there, lasting as long as the program asks.
+The buzzer is a real tone there, lasting as long as the program asks, and an XO-CHIP program plays its own sound patterns at their pitch.
 High scores kept in the flag registers stay in the browser's storage, one entry per program.
 The page has a light and a dark theme, following the system setting until the theme button picks one.
 

@@ -174,7 +174,7 @@ let running = false;
 let stopped = false;
 /** Whether the attract screen runs: from the start until a program is loaded. */
 let attracting = false;
-let beeping = false;
+/** The buzzer's audio graph, made on the first key press or click (see `startAudio`). */
 let audio = null;
 
 const context = canvas.getContext("2d");
@@ -533,7 +533,7 @@ function frameLoop(now) {
     }
   }
   draw();
-  setBeep(running && chip8.isBeeping());
+  setSound(running && chip8.isBeeping());
   requestAnimationFrame(frameLoop);
 }
 
@@ -578,23 +578,83 @@ function showResolution() {
   resolutionElement.textContent = hires ? "128×64 mono" : "64×32 mono";
 }
 
+/**
+ * The buzzer's two voices, each behind a gain the frames turn up and down: a
+ * 440 Hz square tone for programs with no audio pattern, as CHIP-8 programs
+ * expect, and XO-CHIP's pattern, looped at the program's pitch. The square
+ * swings from -1 to 1 and the pattern's samples from 0 to 1, so the pattern
+ * gets twice the gain to sound as loud.
+ */
+const TONE_LEVEL = 0.05;
+const PATTERN_LEVEL = 0.1;
+
+/**
+ * Samples per second of the pattern at the starting pitch of 64. A pattern's
+ * buffer holds it at this rate, and the source's playback rate makes up the
+ * pitch: 2^((pitch - 64) / 48) times faster.
+ */
+const PATTERN_BASE_RATE = 4000;
+
 /** Creates the buzzer on the first key press or click: browsers keep audio off until the user interacts. */
 function startAudio() {
   if (audio) return;
-  const audioContext = new AudioContext();
-  const oscillator = audioContext.createOscillator();
+  const context = new AudioContext();
+  const oscillator = context.createOscillator();
   oscillator.type = "square";
   oscillator.frequency.value = 440;
-  const gain = audioContext.createGain();
-  gain.gain.value = 0;
-  oscillator.connect(gain).connect(audioContext.destination);
+  const toneGain = context.createGain();
+  toneGain.gain.value = 0;
+  oscillator.connect(toneGain).connect(context.destination);
   oscillator.start();
-  audio = { context: audioContext, gain };
+  const patternGain = context.createGain();
+  patternGain.gain.value = 0;
+  patternGain.connect(context.destination);
+  audio = { context, toneGain, patternGain, patternSource: null, patternKey: null };
 }
 
-/** Turns the buzzer tone on or off; a short ramp avoids a click at each change. */
-function setBeep(on) {
-  if (!audio || on === beeping) return;
-  beeping = on;
-  audio.gain.gain.setTargetAtTime(on ? 0.05 : 0, audio.context.currentTime, 0.005);
+/** Sounds the buzzer this frame, or not: as the plain tone, or as the program's audio pattern once it has loaded one. */
+function setSound(on) {
+  if (!audio) return;
+  const pattern = on && chip8.hasPattern();
+  if (pattern) playPattern();
+  setLevel(audio.toneGain, on && !pattern ? TONE_LEVEL : 0);
+  setLevel(audio.patternGain, pattern ? PATTERN_LEVEL : 0);
+}
+
+/** Moves a voice's gain to `level`, with a short ramp that avoids a click; once per change, not every frame. */
+function setLevel(gainNode, level) {
+  if (gainNode.level === level) return;
+  gainNode.level = level;
+  gainNode.gain.setTargetAtTime(level, audio.context.currentTime, 0.005);
+}
+
+/**
+ * Keeps the pattern voice on the machine's pattern and pitch. A new pattern
+ * needs a new buffer, and so a new source, since a source takes its buffer
+ * once; a new pitch only changes the playback rate.
+ */
+function playPattern() {
+  const bytes = new Uint8Array(chip8.memory.buffer, chip8.pattern(), 16);
+  const key = bytes.join(",");
+  if (key !== audio.patternKey) {
+    audio.patternKey = key;
+    const context = audio.context;
+    // One loop of the 128 one-bit samples at the base rate, each held for
+    // as many of the context's samples as it lasts.
+    const length = Math.round((128 * context.sampleRate) / PATTERN_BASE_RATE);
+    const buffer = context.createBuffer(1, length, context.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < length; i++) {
+      const bit = Math.floor((i * 128) / length);
+      data[i] = (bytes[bit >> 3] >> (7 - (bit & 7))) & 1;
+    }
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    source.connect(audio.patternGain);
+    source.start();
+    audio.patternSource?.stop();
+    audio.patternSource = source;
+  }
+  audio.patternSource.playbackRate.value = 2 ** ((chip8.pitch() - 64) / 48);
 }

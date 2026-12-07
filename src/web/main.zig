@@ -134,6 +134,27 @@ export fn isHires() bool {
     return machine.hires;
 }
 
+/// Whether the program has loaded an audio pattern with F002 (XO-CHIP).
+/// Until it does, the page sounds the buzzer as a plain tone.
+export fn hasPattern() bool {
+    return machine.audio_pattern != null;
+}
+
+/// Sixteen zero bytes, what `pattern` points at before there is a pattern.
+const no_pattern: [16]u8 = @splat(0);
+
+/// Address of the audio pattern's 16 bytes, 128 one-bit samples.
+export fn pattern() [*]const u8 {
+    if (machine.audio_pattern) |*bytes| return bytes;
+    return &no_pattern;
+}
+
+/// The pitch the audio pattern plays at: 4000 * 2^((pitch - 64) / 48)
+/// samples per second.
+export fn pitch() u32 {
+    return machine.pitch;
+}
+
 /// Whether the buzzer should be sounding right now.
 export fn isBeeping() bool {
     return machine.isBeeping();

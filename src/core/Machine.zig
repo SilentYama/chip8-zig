@@ -1,8 +1,9 @@
 //! The CHIP-8 machine: memory, registers, stack, timers, screen and keypad,
 //! plus the fetch-decode-execute step that drives them. It also runs the
 //! instructions SUPER-CHIP added: the 128x64 hires mode, scrolling, 16x16
-//! sprites, the big font and the flag registers; and of XO-CHIP's, the
-//! 64 KiB memory with its long load (F000 NNNN) and the register ranges.
+//! sprites, the big font and the flag registers; and those of XO-CHIP: the
+//! 64 KiB memory with its long load (F000 NNNN), the register ranges, two bit
+//! planes in four colours and the audio pattern.
 //!
 //! This file is itself the `Machine` struct (Zig's file-as-struct convention):
 //! the fields declared below are the machine's fields, and
@@ -109,6 +110,17 @@ sp: u8,
 delay_timer: u8,
 /// Counts down at 60 Hz while above zero; the buzzer sounds until it hits zero.
 sound_timer: u8,
+/// XO-CHIP's audio pattern: 128 one-bit samples, bit 7 of the first byte
+/// first, which the buzzer plays in a loop while the sound timer runs, at
+/// `pitch`'s rate. F002 loads it. The XO-CHIP specification leaves the
+/// starting pattern to each interpreter: here it is null until a program
+/// loads one, and until then the frontend sounds the buzzer its own way, as
+/// CHIP-8 programs expect.
+audio_pattern: ?[16]u8,
+/// XO-CHIP's pitch, which sets how fast the pattern plays: 4000 *
+/// 2^((pitch - 64) / 48) samples per second, 4000 at the starting 64. FX3A
+/// sets it.
+pitch: u8,
 /// The screen as two bit planes, each in hires pixels, row by row from the
 /// top left corner, one bool per pixel. CHIP-8 and SUPER-CHIP draw on the
 /// first plane alone, so their pixels are lit or dark; XO-CHIP draws on
@@ -161,6 +173,8 @@ pub fn init(seed: u64, quirks: Quirks) Machine {
         .sp = 0,
         .delay_timer = 0,
         .sound_timer = 0,
+        .audio_pattern = null,
+        .pitch = 64,
         .planes = @splat(@splat(false)),
         .selected_planes = 0b01,
         .hires = false,
@@ -454,6 +468,14 @@ fn miscellaneous(self: *Machine, instruction: Instruction) StepError!void {
         // FN01 selects the planes that drawing, clearing and scrolling act
         // on, by the bits of N (XO-CHIP). Bits past the second are ignored.
         0x01 => self.selected_planes = @truncate(x),
+        // F002 loads the 16 bytes at I into the audio pattern (XO-CHIP).
+        // FX02 with any X but 0 is not an instruction.
+        0x02 => {
+            if (x != 0) return error.InvalidOpcode;
+            var pattern: [16]u8 = undefined;
+            for (&pattern, 0..) |*byte, offset| byte.* = self.byteAtI(offset).*;
+            self.audio_pattern = pattern;
+        },
         // FX1E adds VX to I and leaves VF alone. I is 16 bits wide, so the
         // sum wraps at 16 bits, the end of memory.
         0x1E => self.i +%= self.v[x],
@@ -462,6 +484,8 @@ fn miscellaneous(self: *Machine, instruction: Instruction) StepError!void {
         // FX30 points I at the big glyph for the digit in the low nibble of
         // VX (SUPER-CHIP).
         0x30 => self.i = font.bigGlyphAddress(@truncate(self.v[x])),
+        // FX3A sets the pitch the audio pattern plays at to VX (XO-CHIP).
+        0x3A => self.pitch = self.v[x],
         // FX33 writes VX in decimal to I, I+1 and I+2: hundreds, tens, ones.
         0x33 => {
             const value = self.v[x];
@@ -1652,6 +1676,33 @@ test "fitsLores is false when a block's pixels differ in colour" {
     try testing.expect(machine.fitsLores());
     machine.planes[1][pixelIndex(0, 0)] = true;
     try testing.expect(!machine.fitsLores());
+}
+
+test "F002 loads the audio pattern from I, which starts out null" {
+    var machine: Machine = .init(0, .octo);
+    try machine.loadRom(&.{
+        0xA2, 0x04, // 0x200: I = 0x204, the pattern below
+        0xF0, 0x02, // 0x202: load the audio pattern
+        0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, // 0x204: the pattern
+        0x88, 0x99, 0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF,
+    });
+    try testing.expectEqual(null, machine.audio_pattern);
+    for (0..2) |_| try machine.step();
+    try testing.expectEqualSlices(u8, machine.memory[0x204..][0..16], &machine.audio_pattern.?);
+}
+
+test "FX02 with X other than 0 is not an instruction" {
+    var machine: Machine = .init(0, .octo);
+    try machine.loadRom(&.{ 0xF1, 0x02 });
+    try testing.expectError(error.InvalidOpcode, machine.step());
+}
+
+test "FX3A sets the pitch to VX, from 64" {
+    const machine = try testRun(&.{ 0x65, 0xC8, 0xF5, 0x3A }, 1);
+    try testing.expectEqual(@as(u8, 64), machine.pitch);
+    var after = machine;
+    try after.step();
+    try testing.expectEqual(@as(u8, 200), after.pitch);
 }
 
 test "FX30 points I at the big glyph for the low nibble of VX" {
