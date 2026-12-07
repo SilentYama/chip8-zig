@@ -1,7 +1,8 @@
 // Browser frontend of chip8-zig, the page side: loads chip8.wasm, runs the
-// machine at 60 frames per second, draws its screen on the canvas, passes in
-// keys from the keyboard and the on-screen keypad, sounds the buzzer, and
-// switches between the light and dark themes.
+// machine at 60 frames per second, showing the attract screen until a program
+// is picked, draws its screen on the canvas, passes in keys from the keyboard
+// and the on-screen keypad, sounds the buzzer, and switches between the light
+// and dark themes.
 
 /** One 60 Hz frame, the rate of the CHIP-8 timers. */
 const FRAME_MS = 1000 / 60;
@@ -149,6 +150,7 @@ const resetButton = document.getElementById("reset");
 const speedOutput = document.getElementById("speed");
 const slotElement = document.getElementById("slot");
 const powerElement = document.getElementById("power");
+const resolutionElement = document.getElementById("resolution");
 const statusElement = document.getElementById("status");
 const themeButton = document.getElementById("theme-toggle");
 const cartridgeGrid = document.getElementById("cartridge-grid");
@@ -170,6 +172,8 @@ let program = null;
 let running = false;
 /** Whether the machine stopped at a failing instruction, which Run cannot resume. */
 let stopped = false;
+/** Whether the attract screen runs: from the start until a program is loaded. */
+let attracting = false;
 let beeping = false;
 let audio = null;
 
@@ -202,6 +206,11 @@ async function start() {
   }
   wireControls();
   buildCartridges();
+  // The console shows its attract screen, its own CHIP-8 program, until a
+  // cartridge is picked; it is running, so the power light is on.
+  chip8.loadAttract();
+  attracting = true;
+  powerElement.toggleAttribute("data-on", true);
   requestAnimationFrame(frameLoop);
 }
 
@@ -397,6 +406,7 @@ function loadProgram(name, bytes, cartridge = null) {
   // Keys held now stay held in the new machine.
   for (const [key, button] of keyButtons) chip8.setKey(key, button.hasAttribute("data-held"));
 
+  attracting = false;
   program = { name, bytes, cartridge, flagsKey: flagsKey(bytes) };
   restoreFlags();
   slotElement.textContent = name;
@@ -510,7 +520,11 @@ function frameLoop(now) {
   lastTime = now;
   while (lag >= FRAME_MS) {
     lag -= FRAME_MS;
-    if (running) runFrame();
+    if (running) {
+      runFrame();
+    } else if (attracting) {
+      chip8.runFrame(chip8.attractSpeed());
+    }
   }
   draw();
   setBeep(running && chip8.isBeeping());
@@ -543,6 +557,18 @@ function draw() {
     data[i * 4 + 3] = 255;
   }
   context.putImageData(image, 0, 0);
+  showResolution();
+}
+
+/** The resolution the bezel's label shows, so it changes only when the machine switches mode. */
+let shownHires = false;
+
+/** Keeps the bezel's label on the screen's resolution, which a program can switch with 00FE and 00FF. */
+function showResolution() {
+  const hires = chip8.isHires();
+  if (hires === shownHires) return;
+  shownHires = hires;
+  resolutionElement.textContent = hires ? "128×64 mono" : "64×32 mono";
 }
 
 /** Creates the buzzer on the first key press or click: browsers keep audio off until the user interacts. */

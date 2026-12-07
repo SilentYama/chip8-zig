@@ -110,6 +110,16 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&b.addRunArtifact(core_tests).step);
     test_step.dependOn(&b.addRunArtifact(desktop_tests).step);
 
+    // The page's attract screen is a CHIP-8 program built in Zig. The page's
+    // module is wasm32, so the program's test runs it on a native core.
+    const attract = b.createModule(.{
+        .root_source_file = b.path("src/web/attract.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{.{ .name = "chip8", .module = core }},
+    });
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = attract })).step);
+
     // The test ROM suite runs Timendus' test ROMs on the core and compares
     // each final screen with a reference in `tests/screens/`.
     // `-Dupdate-screens` writes the screens into the references instead.
@@ -153,6 +163,7 @@ pub fn build(b: *std.Build) void {
     check_step.dependOn(&core_tests_check.step);
     check_step.dependOn(&desktop_tests_check.step);
     check_step.dependOn(&rom_suite_check.step);
+    check_step.dependOn(&b.addTest(.{ .root_module = attract }).step);
     check_step.dependOn(&addWasm(b, web_module).step);
 }
 

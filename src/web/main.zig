@@ -7,6 +7,7 @@
 //! the canvas and the audio, and calls `runFrame` 60 times per second.
 
 const chip8 = @import("chip8");
+const attract = @import("attract.zig");
 
 const Machine = chip8.Machine;
 
@@ -48,6 +49,19 @@ export fn load(length: u32, seed: u32, quirks: u32) bool {
     // Cannot fail: `length` fits in the program area, checked above.
     machine.loadRom(rom_buffer[0..length]) catch unreachable;
     return true;
+}
+
+/// Starts a fresh machine running the attract screen (see attract.zig), the
+/// page's own program, until `load` starts one of the user's.
+export fn loadAttract() void {
+    machine = .init(0, attract.quirks);
+    // Cannot fail: the program is a little over a kilobyte.
+    machine.loadRom(attract.rom) catch unreachable;
+}
+
+/// Instructions per frame to run the attract screen at.
+export fn attractSpeed() u32 {
+    return attract.speed;
 }
 
 /// Runs `instructions` instructions, then ticks the timers once: one 60 Hz
@@ -111,6 +125,11 @@ export fn takeFlagsSaved() bool {
     const saved = machine.flags_saved;
     machine.flags_saved = false;
     return saved;
+}
+
+/// Whether the screen is in SUPER-CHIP's 128x64 hires mode.
+export fn isHires() bool {
+    return machine.hires;
 }
 
 /// Whether the buzzer should be sounding right now.

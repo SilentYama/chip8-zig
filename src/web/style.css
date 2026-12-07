@@ -248,12 +248,14 @@ h1 {
   image-rendering: pixelated;
 }
 
-/* Faint vertical lines over the picture, like the mask of an old screen. */
+/* Faint vertical lines over the picture, like the mask of an old screen: one
+   at the left edge of each of the 128 columns of hires pixels, so the lines
+   keep in step with the pixels at any size instead of beating against them. */
 .screen::after {
   content: "";
   position: absolute;
   inset: 0;
-  background: repeating-linear-gradient(90deg, rgb(0 0 0 / 18%) 0 1px, transparent 1px 4px);
+  background: repeating-linear-gradient(90deg, rgb(0 0 0 / 18%) 0 1px, transparent 1px calc(100% / 128));
   pointer-events: none;
 }
 

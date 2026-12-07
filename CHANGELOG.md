@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-07
+
+### Added
+
+- **Attract screen** - until a cartridge is picked, the page's console runs a CHIP-8 program of its own: the emulator's name over rays, and "PICK A CARTRIDGE" blinking under it.
+
+### Changed
+
+- **Screen label** - the bezel reads 128×64 while a program uses SUPER-CHIP's hires mode, and 64×32 otherwise.
+
+### Fixed
+
+- **Screen lines in hires** - the faint lines over the page's screen fall between hires pixels instead of striping them unevenly.
+
 ## [0.7.3] - 2026-12-07
 
 Internal maintenance only; no user-facing changes.

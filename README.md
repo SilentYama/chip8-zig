@@ -68,6 +68,7 @@ CHIP-8 interpreters differ in a few details, the quirks, and a program runs as i
 Browsers do not run WebAssembly in a page opened as a file, so serve that folder, for example with `py -m http.server -d zig-out/web` (or `python3 -m http.server -d zig-out/web`), and open <http://localhost:8000>.
 
 The page offers nine games as cartridges, CC0 programs from the [CHIP-8 Archive](https://johnearnest.github.io/chip8Archive/) listed in `src/web/cartridges/README.md`, and loads any other program from disk.
+Until one is picked, the console runs its attract screen, a hires CHIP-8 program of its own that `src/web/attract.zig` builds from readable instructions and pixel-art glyphs.
 The archive has many more games, which load from disk too: the ones made for CHIP-8 and SUPER-CHIP run here, those for XO-CHIP do not yet.
 Each cartridge runs with the quirks its archive entry declares, and a program loaded from disk with Octo's.
 Programs play with the same keys as the terminal, or with the keypad on the page.
