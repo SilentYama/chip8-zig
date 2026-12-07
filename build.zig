@@ -25,6 +25,15 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
 
+    // The cartridges both frontends offer: the ROMs in `src/cartridges/` and
+    // their list, with each game's platform, speed, quirks and colours.
+    const cartridges = b.createModule(.{
+        .root_source_file = b.path("src/cartridges/root.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{.{ .name = "chip8", .module = core }},
+    });
+
     // libvaxis draws the terminal UI and reads the keyboard, key releases
     // included. Only the desktop frontend imports it; the core stays free of it.
     const vaxis = b.dependency("vaxis", .{
@@ -91,6 +100,37 @@ pub fn build(b: *std.Build) void {
         .install_subdir = "",
         .exclude_extensions = &.{".zig"},
     }).step);
+    // The page fetches the cartridges' ROMs from `cartridges/` beside it, and
+    // their list as JSON, which a tool writes from `src/cartridges/`. The tool
+    // runs during the build, so it is built for the build machine, with a
+    // core and a cartridge list of its own for that machine.
+    web_step.dependOn(&b.addInstallDirectory(.{
+        .source_dir = b.path("src/cartridges"),
+        .install_dir = .{ .custom = "web" },
+        .install_subdir = "cartridges",
+        .include_extensions = &.{".ch8"},
+    }).step);
+    const host_core = b.createModule(.{
+        .root_source_file = b.path("src/core/root.zig"),
+        .target = b.graph.host,
+    });
+    const cartridges_json = b.addExecutable(.{
+        .name = "cartridges-json",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("src/web/cartridges_json.zig"),
+            .target = b.graph.host,
+            .imports = &.{
+                .{ .name = "chip8", .module = host_core },
+                .{ .name = "cartridges", .module = b.createModule(.{
+                    .root_source_file = b.path("src/cartridges/root.zig"),
+                    .target = b.graph.host,
+                    .imports = &.{.{ .name = "chip8", .module = host_core }},
+                }) },
+            },
+        }),
+    });
+    const cartridge_list = b.addRunArtifact(cartridges_json).addOutputFileArg("cartridges.json");
+    web_step.dependOn(&b.addInstallFile(cartridge_list, "web/cartridges.json").step);
     // The page ships the Zig standard library compiled into its module, and
     // fonts, so its license and the third-party notices go with it, as plain
     // text a browser shows rather than downloads.
@@ -109,9 +149,13 @@ pub fn build(b: *std.Build) void {
     // logic, such as the keypad; drawing is checked by running it.
     const core_tests = b.addTest(.{ .root_module = core });
     const desktop_tests = b.addTest(.{ .root_module = exe.root_module });
+    const cartridges_tests = b.addTest(.{ .root_module = cartridges });
     const test_step = b.step("test", "Run the unit tests and the test ROM suite");
     test_step.dependOn(&b.addRunArtifact(core_tests).step);
     test_step.dependOn(&b.addRunArtifact(desktop_tests).step);
+    // Among them, each cartridge plays a while on the core with its quirks.
+    test_step.dependOn(&b.addRunArtifact(cartridges_tests).step);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = cartridges_json.root_module })).step);
 
     // The page's attract screen is a CHIP-8 program built in Zig. The page's
     // module is wasm32, so the program's test runs it on a native core.
@@ -167,6 +211,8 @@ pub fn build(b: *std.Build) void {
     check_step.dependOn(&desktop_tests_check.step);
     check_step.dependOn(&rom_suite_check.step);
     check_step.dependOn(&b.addTest(.{ .root_module = attract }).step);
+    check_step.dependOn(&b.addTest(.{ .root_module = cartridges }).step);
+    check_step.dependOn(&b.addTest(.{ .root_module = cartridges_json.root_module }).step);
     check_step.dependOn(&addWasm(b, web_module).step);
 }
 

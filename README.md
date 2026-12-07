@@ -70,7 +70,7 @@ CHIP-8 interpreters differ in a few details, the quirks, and a program runs as i
 `zig build web` builds the browser version into `zig-out/web/`: the emulator compiled to WebAssembly and the page around it.
 Browsers do not run WebAssembly in a page opened as a file, so serve that folder, for example with `py -m http.server -d zig-out/web` (or `python3 -m http.server -d zig-out/web`), and open <http://localhost:8000>.
 
-The page offers eighteen games as cartridges, on a shelf for each platform, CC0 programs from the [CHIP-8 Archive](https://johnearnest.github.io/chip8Archive/) listed in `src/web/cartridges/README.md`, and loads any other program from disk.
+The page offers eighteen games as cartridges, on a shelf for each platform, CC0 programs from the [CHIP-8 Archive](https://johnearnest.github.io/chip8Archive/) listed in `src/cartridges/README.md`, and loads any other program from disk.
 Until one is picked, the console runs its attract screen, a hires CHIP-8 program of its own that `src/web/attract.zig` builds from readable instructions and pixel-art glyphs.
 The archive has many more games, which load from disk too, for all three platforms.
 Each cartridge runs with the quirks its archive entry declares and, on XO-CHIP, in the colours it gives; a program loaded from disk runs with Octo's quirks, in four colours of the page's own.
@@ -97,6 +97,7 @@ After a change that should alter a final screen, `zig build test -Dupdate-screen
 - `src/core/` - the emulation core, with no dependency on a window, audio or the operating system, so the same code can back every frontend.
 - `src/desktop/` - the terminal frontend.
 - `src/web/` - the browser frontend: the WebAssembly side in Zig, and the page that drives it.
+- `src/cartridges/` - the games the frontends offer, with their list.
 - `tests/` - the test ROM suite and its reference screens.
 
 ## References

@@ -88,31 +88,11 @@ const PROFILES = [
 const CUSTOM_ABOUT = "Settings of your own, ticked below.";
 
 /**
- * The quirk bits for a program from the options of its CHIP-8 Archive entry,
- * which name Octo's settings. An option the entry leaves out is false, Octo's
- * default. Some of Octo's flags mean the opposite of the core's settings:
- * `clipQuirks: true` cuts sprites off at the edges, `loadStoreQuirks: true`
- * leaves I alone, and `shiftQuirks: true` shifts VX in place.
+ * The index in PROFILES of Octo's, the profile a file from disk runs with:
+ * most programs of the CHIP-8 Archive, where the page sends people for more
+ * games, expect it.
  */
-function archiveQuirks(options = {}) {
-    // Octo has no settings for the ways SUPER-CHIP on the HP 48 differs, and
-    // runs every program like a modern SUPER-CHIP, which clears the screen on
-    // a mode switch.
-    let bits = QUIRK_BITS.modeSwitchClears;
-    if (options.logicQuirks) bits |= QUIRK_BITS.vfReset;
-    if (!options.loadStoreQuirks) bits |= QUIRK_BITS.memoryIncrementsI;
-    if (options.vBlankQuirks) bits |= QUIRK_BITS.displayWait;
-    if (!options.clipQuirks) bits |= QUIRK_BITS.wrapSprites;
-    if (!options.shiftQuirks) bits |= QUIRK_BITS.shiftReadsVy;
-    if (options.jumpQuirks) bits |= QUIRK_BITS.jumpWithVx;
-    return bits;
-}
-
-/**
- * Octo's defaults, for files loaded from disk: most programs of the CHIP-8
- * Archive, where the page sends people for more games, expect them.
- */
-const OCTO_QUIRKS = archiveQuirks();
+const OCTO_PROFILE = 0;
 
 /**
  * The platforms, oldest first, numbered as `chip8.platform()` returns them
@@ -130,181 +110,17 @@ const PLATFORMS = [
 const XO_CHIP = 2;
 
 /**
- * The cartridges on the page: CC0 games from the CHIP-8 Archive, copied into
- * cartridges/ (see the README there), each on the shelf of its platform.
- * `platform` is the archive's, a key of PLATFORMS, and CHIP-8 when left out.
- * `speed` is the instructions per frame the archive recommends for each;
- * `keys` names the keyboard keys the game reads, as found in the ROM itself
- * or in its Octo source in the archive, with W A S D for keypad 5 7 8 9 and
- * E for 6, the layout these Octo games are made for. `archive` holds the
- * quirk options of the game's archive entry that differ from Octo's
- * defaults. An XO-CHIP cartridge's `colors` are its archive entry's, as
- * #rrggbb: the background, the first plane, the second plane and both.
+ * The cartridges on the page, CC0 games from the CHIP-8 Archive, in the order
+ * of src/cartridges/root.zig, the list the terminal UI offers too: read from
+ * cartridges.json, which `zig build web` writes from it, when the page
+ * starts. Each has its ROM's `file` in cartridges/, its `title` and
+ * `authors`, its `platform` (a key of PLATFORMS), the `speed` it runs at,
+ * the `keys` it reads as a sentence for the status line, the `quirks` its
+ * archive entry asks for, packed like QUIRK_BITS, and its four `colors` as
+ * #rrggbb on XO-CHIP, null elsewhere: the background, the first plane, the
+ * second plane and both.
  */
-const CARTRIDGES = [
-    {
-        file: "br8kout.ch8",
-        title: "Br8kout",
-        authors: "SharpenedSpoon",
-        speed: 7,
-        keys: "A and D move the paddle.",
-        archive: {},
-    },
-    {
-        file: "superpong.ch8",
-        title: "Super Pong",
-        authors: "offstatic",
-        speed: 30,
-        keys: "W A S D move, E is the action key.",
-        archive: {},
-    },
-    {
-        file: "flightrunner.ch8",
-        title: "Flight Runner",
-        authors: "TodPunk",
-        speed: 15,
-        keys: "W A S D steer.",
-        archive: {},
-    },
-    {
-        file: "dinorun.ch8",
-        title: "Dino Run",
-        authors: "Andrezinrc",
-        speed: 15,
-        keys: "W jumps.",
-        archive: { logicQuirks: true, clipQuirks: true, vBlankQuirks: true },
-    },
-    {
-        file: "spacejam.ch8",
-        title: "Spacejam!",
-        authors: "WilliamDonnelly",
-        speed: 100,
-        keys: "Any key starts, then W A S D fly the ship.",
-        archive: {},
-    },
-    {
-        file: "fuse.ch8",
-        title: "Fuse",
-        authors: "JohnEarnest",
-        speed: 15,
-        keys: "Any key starts, then W A S D move and E lays the next piece of the fuse.",
-        archive: {},
-    },
-    {
-        file: "outlaw.ch8",
-        title: "Outlaw",
-        authors: "JohnEarnest",
-        speed: 15,
-        keys: "W A S D move, E fires.",
-        archive: {},
-    },
-    // The archive recommends 1000, at which the bullets are hard to follow.
-    {
-        file: "danm8ku.ch8",
-        title: "Danm8ku",
-        authors: "buffi",
-        speed: 500,
-        keys: "Any key starts, then W A S D dodge the bullets.",
-        archive: {},
-    },
-
-    {
-        file: "snake.ch8",
-        title: "Snake",
-        authors: "TimoTriisa",
-        platform: "superchip",
-        speed: 15,
-        keys: "W A S D start and steer. There are no walls: the snake comes back on the other side.",
-        archive: {},
-    },
-    {
-        file: "eaty.ch8",
-        title: "Eaty The Alien",
-        authors: "JohnEarnest",
-        platform: "superchip",
-        speed: 200,
-        keys: "W A S D move, E stretches Eaty's neck.",
-        archive: {},
-    },
-    {
-        file: "blackrainbow.ch8",
-        title: "Black Rainbow",
-        authors: "JohnEarnest",
-        platform: "superchip",
-        speed: 20,
-        keys: "W A S D move, X pauses.",
-        archive: {},
-    },
-    {
-        file: "rockto.ch8",
-        title: "Rockto",
-        authors: "SupSuper",
-        platform: "superchip",
-        speed: 15,
-        keys: "W A S D dig, 1 restarts the level.",
-        archive: {},
-    },
-    {
-        file: "octopeg.ch8",
-        title: "Octopeg",
-        authors: "Chromatophore",
-        platform: "superchip",
-        speed: 200,
-        keys: "W A S D aim, E fires, Q frees a ball that is stuck.",
-        archive: {},
-    },
-
-    {
-        file: "civiliz8n.ch8",
-        title: "Civiliz8n",
-        authors: "tann",
-        platform: "xochip",
-        speed: 100,
-        keys: "1 to 4 pick a game, then 1 2 3 choose a tile and Q W E A S D place it; R plays again.",
-        colors: ["#141421", "#754d27", "#738c3a", "#e2cb8a"],
-        archive: {},
-    },
-    {
-        file: "garlicscape.ch8",
-        title: "Into The GarlicScape",
-        authors: "JohnEarnest",
-        platform: "xochip",
-        speed: 1000,
-        keys: "W A S D move, E carries on.",
-        colors: ["#001000", "#e0ffff", "#7fffd4", "#7fffd4"],
-        archive: {},
-    },
-    {
-        file: "superneatboy.ch8",
-        title: "Super NeatBoy",
-        authors: "JohnEarnest",
-        platform: "xochip",
-        speed: 1000,
-        keys: "A and D run, E jumps.",
-        colors: ["#100010", "#e6e6fa", "#ff1493", "#ff1493"],
-        archive: { clipQuirks: true },
-    },
-    {
-        file: "skyward.ch8",
-        title: "Skyward",
-        authors: "tann and JackieKircher",
-        platform: "xochip",
-        speed: 1000,
-        keys: "1 starts, then A and D move, W jumps and jumps again in the air, S throws a spear.",
-        colors: ["#121212", "#4b636f", "#af2d3d", "#af2d3d"],
-        archive: { loadStoreQuirks: true },
-    },
-    {
-        file: "flutterby.ch8",
-        title: "Flutter By",
-        authors: "TomRintjema",
-        platform: "xochip",
-        speed: 7,
-        keys: "W and S fly up and down.",
-        colors: ["#0f380f", "#9bbc0f", "#8bac0f", "#306230"],
-        archive: {},
-    },
-];
+let cartridges = [];
 
 /** Shell colours for the cartridges, taken in turn: the mockup's palette. */
 const CARTRIDGE_COLORS = ["#3f88c5", "#f2c14e", "#4c9f70", "#9b5de5", "#e4572e"];
@@ -372,7 +188,7 @@ const menuSoundButton = document.getElementById("menu-sound");
 const menuSoundState = document.getElementById("menu-sound-state");
 const consoleElement = document.querySelector(".console");
 
-/** The cartridges' buttons, in the order of CARTRIDGES. */
+/** The cartridges' buttons, in the order of `cartridges`. */
 const cartridgeButtons = [];
 
 /** The keypad's buttons, by keypad key. */
@@ -420,16 +236,15 @@ start();
 
 async function start() {
     try {
+        const [wasm, list] = await Promise.all([fetchBeside("chip8.wasm"), fetchBeside("cartridges.json")]);
         // Instantiated from bytes rather than streamed, so it works whatever
         // content type the local server gives .wasm files.
-        const response = await fetch("chip8.wasm");
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const { instance } = await WebAssembly.instantiate(await response.arrayBuffer());
+        const { instance } = await WebAssembly.instantiate(await wasm.arrayBuffer());
         chip8 = instance.exports;
+        cartridges = await list.json();
     } catch (error) {
         setStatus(
-            `The emulator could not start: chip8.wasm did not load (${error.message}). ` +
-                "Open this page through a web server, not as a file.",
+            `The emulator could not start: ${error.message}. Open this page through a web server, not as a file.`,
         );
         fileInput.disabled = true;
         return;
@@ -446,14 +261,26 @@ async function start() {
     requestAnimationFrame(frameLoop);
 }
 
+/** Fetches the file `name` from beside the page, failing with an error that names it. */
+async function fetchBeside(name) {
+    let response;
+    try {
+        response = await fetch(name);
+    } catch (error) {
+        throw new Error(`${name} did not load (${error.message})`);
+    }
+    if (!response.ok) throw new Error(`${name} did not load (HTTP ${response.status})`);
+    return response;
+}
+
 /**
- * Puts a cartridge for each entry of CARTRIDGES on the shelf of its platform,
+ * Puts a cartridge for each entry of `cartridges` on the shelf of its platform,
  * after the load slot on the CHIP-8 shelf. The shell colours start over on
  * each shelf, so every shelf opens with the same ones.
  */
 function buildCartridges() {
     const onShelf = new Map();
-    for (const cartridge of CARTRIDGES) {
+    for (const cartridge of cartridges) {
         const platform = PLATFORMS[declaredPlatform(cartridge)].key;
         const index = onShelf.get(platform) ?? 0;
         onShelf.set(platform, index + 1);
@@ -718,7 +545,7 @@ function wireControls() {
 
 /**
  * Starts `bytes` as the program in the slot. `cartridge` is the entry of
- * CARTRIDGES it came from, or null for a file loaded from disk. The program
+ * `cartridges` it came from, or null for a file loaded from disk. The program
  * runs with the machine settings saved for it in the Machine panel, and
  * otherwise with its archive entry's, or Octo's for a file from disk.
  * Returns false, with the program in the slot left running, for one too
@@ -732,7 +559,7 @@ function loadProgram(name, bytes, cartridge = null) {
     }
     const id = programId(bytes);
     const settings = loadMachineSettings(id);
-    const defaultQuirks = cartridge ? archiveQuirks(cartridge.archive) : OCTO_QUIRKS;
+    const defaultQuirks = cartridge ? cartridge.quirks : profileBits[OCTO_PROFILE];
     const quirks = settings.quirks ?? defaultQuirks;
     new Uint8Array(chip8.memory.buffer, chip8.romBuffer(), capacity).set(bytes);
     const seed = crypto.getRandomValues(new Uint32Array(1))[0];
@@ -749,7 +576,7 @@ function loadProgram(name, bytes, cartridge = null) {
     machineButton.removeAttribute("aria-describedby");
     hideMachineTip();
     slotElement.textContent = name;
-    CARTRIDGES.forEach((entry, index) => {
+    cartridges.forEach((entry, index) => {
         cartridgeButtons[index].setAttribute("aria-pressed", String(entry === cartridge));
     });
     stopped = false;
@@ -867,7 +694,7 @@ function wireMachine() {
 
 /** The menu's shelves, in the order of PLATFORMS: each one's platform key, the button that opens it and its list. */
 const menuShelfParts = [];
-/** The "in slot" mark of each cartridge's row in the menu, by entry of CARTRIDGES. */
+/** The "in slot" mark of each cartridge's row in the menu, by entry of `cartridges`. */
 const menuInSlot = new Map();
 /** Whether the program ran when the menu opened, so that closing it resumes the program. */
 let resumeAfterMenu = false;
@@ -909,7 +736,7 @@ function wireMenu() {
  */
 function buildMenuShelves() {
     for (const { key, name } of PLATFORMS) {
-        const cartridges = CARTRIDGES.filter((cartridge) => PLATFORMS[declaredPlatform(cartridge)].key === key);
+        const onShelf = cartridges.filter((cartridge) => PLATFORMS[declaredPlatform(cartridge)].key === key);
 
         const toggle = document.createElement("button");
         toggle.type = "button";
@@ -920,13 +747,13 @@ function buildMenuShelves() {
         shelfName.textContent = name;
         const count = document.createElement("span");
         count.className = "menu-shelf-count";
-        count.append(`${cartridges.length} cartridges`, chevron());
+        count.append(`${onShelf.length} cartridges`, chevron());
         toggle.append(shelfName, count);
 
         const list = document.createElement("div");
         list.className = "menu-cartridges";
         list.id = `menu-list-${key}`;
-        for (const [index, cartridge] of cartridges.entries()) list.append(menuRow(cartridge, index));
+        for (const [index, cartridge] of onShelf.entries()) list.append(menuRow(cartridge, index));
 
         const part = { key, toggle, list };
         toggle.addEventListener("click", () => setShelfOpen(part, toggle.getAttribute("aria-expanded") !== "true"));

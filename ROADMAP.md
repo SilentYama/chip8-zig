@@ -10,6 +10,11 @@ Status: `[ ]` to do · `[~]` in progress · `[x]` done (then swept to the archiv
 
 ## To do  (top = next)
 
+- [~] TERMINAL - **Cartridges in the terminal** - `chip8` with no ROM shows the attract screen, then the eighteen cartridges on a page per platform, each started with its speed and archive quirks, so the terminal needs no ROM or option to play.
+  - [x] One cartridge list, in `src/cartridges/`, for the page and the terminal.
+  - [ ] Cartridge picker in the terminal UI, back to it with Esc.
+  - [ ] Attract screen in the terminal before the picker.
+  - [ ] Files from disk run with Octo's quirks, as in the page.
 - [ ] REPO - **Wording past CHIP-8** - once XO-CHIP runs, check the texts that still speak of CHIP-8 alone; the name chip8-zig stays, and the README says the project began as a CHIP-8 emulator.
 - [ ] REPO - **Publication** - the repository goes public once the browser demo works locally.
   - [ ] Public GitHub repository, after a check of the history for anything not meant to be public.
