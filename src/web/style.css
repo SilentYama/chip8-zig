@@ -595,6 +595,21 @@ h2 {
   color: var(--muted);
 }
 
+.footer-links {
+  display: flex;
+  gap: 20px;
+}
+
+.footer-links a {
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.footer-links a:hover {
+  color: var(--text);
+}
+
 @media (max-width: 600px) {
   .page {
     padding: 24px 16px 40px;

@@ -22,6 +22,7 @@ The open work is in `ROADMAP.md`.
 - Behaviour that differs between CHIP-8 interpreters (the quirks) goes behind an explicit setting, never hard-coded to one interpreter: `Quirks` in `src/core/quirks.zig`, six settings with the `cosmac_vip`, `octo` and `superchip` profiles, given to `Machine.init`. It is a packed byte so the browser page can pass it as a number; `QUIRK_BITS` in `src/web/main.js` mirrors the field order, so change them together.
 - Tests live next to the code in `test` blocks; `zig build test` runs those of the core, whose `src/core/root.zig` references every file, and those of the desktop files that `src/desktop/main.zig` lists in its `test` block.
 - `zig build test` also runs the test ROM suite (`tests/rom_suite.zig`): Timendus' ROMs 1-5 on the core, each final screen compared with a text reference in `tests/screens/`, skipped when `roms/test-suite/` is missing. `-Dupdate-screens` rewrites the references; a new reference is only right once its screen has been checked by eye.
+- The project is MIT (`LICENSE`); any third-party work that gets compiled in or shipped, a new dependency, font or cartridge, gets its entry in `THIRD-PARTY-NOTICES.md`, which `zig build web` also copies next to the page.
 - ROMs are third-party files and stay out of git in `roms/`: Timendus' chip8-test-suite (GPL-3.0) in `roms/test-suite/`, games in `roms/games/`. Programs from the CHIP-8 Archive (`JohnEarnest/chip8Archive`) are CC0, so those may ship with the browser demo.
 
 ## Style

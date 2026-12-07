@@ -81,6 +81,11 @@ pub fn build(b: *std.Build) void {
         .install_subdir = "",
         .exclude_extensions = &.{".zig"},
     }).step);
+    // The page ships the Zig standard library compiled into its module, and
+    // fonts, so its license and the third-party notices go with it, as plain
+    // text a browser shows rather than downloads.
+    web_step.dependOn(&b.addInstallFile(b.path("LICENSE"), "web/LICENSE.txt").step);
+    web_step.dependOn(&b.addInstallFile(b.path("THIRD-PARTY-NOTICES.md"), "web/THIRD-PARTY-NOTICES.txt").step);
 
     // `zig build test`: compile the `test` blocks of each module into a test
     // executable and run it. The desktop frontend has tests only for its

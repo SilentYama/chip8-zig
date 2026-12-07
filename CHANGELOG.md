@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-07
+
+### Added
+
+- **License** - chip8-zig is released under the MIT license, and `THIRD-PARTY-NOTICES.md` lists the work of others it includes with their licenses; the browser page links both.
+
+### Changed
+
+- **README** - opens with the terminal UI, the project's main way to play, and a short list of what the emulator offers.
+
 ## [0.6.1] - 2026-12-07
 
 ### Changed

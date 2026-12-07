@@ -1,8 +1,16 @@
 # chip8-zig
 
-A CHIP-8 emulator written in Zig.
+A CHIP-8 emulator written in Zig that you play inside your terminal.
 
-> Work in progress: the emulator runs the whole original instruction set, except 0NNN, which called the COSMAC VIP's own machine code, and games can be played in the terminal.
+There is no window: the CHIP-8 screen is drawn in the terminal itself with half-block characters, two pixels to a character cell, the keypad is read with its key releases, as CHIP-8 games need, and the buzzer rings the terminal bell.
+The same core also builds to WebAssembly, for a browser page.
+
+- Terminal UI - a full-screen terminal program built on [libvaxis](https://github.com/rockorager/libvaxis), with adjustable speed and a headless mode for scripts.
+- Complete CHIP-8 - all the original instructions, with quirk profiles for the COSMAC VIP, Octo and SUPER-CHIP, so each program runs the way it was written to.
+- Tested - [Timendus' CHIP-8 test suite](https://github.com/Timendus/chip8-test-suite) runs in `zig build test`, every final screen compared with a reference.
+- Browser demo - the core in WebAssembly, in a pixel-art page with a light and a dark theme and nine free games.
+
+SUPER-CHIP and XO-CHIP programs do not run yet; `ROADMAP.md` has what comes next.
 
 CHIP-8 is a small virtual machine from the 1970s, made so that games could be written once and run on the hobby computers of the time, starting with the COSMAC VIP.
 It has 4 KiB of memory, 16 registers, a 64x32 monochrome screen and a 16-key hexadecimal keypad, which makes it the usual first step into emulation.
@@ -14,13 +22,14 @@ Zig still changes between releases, so other versions may not build this code.
 
 ```sh
 zig build                          # builds zig-out/bin/chip8
-zig build run -- path/to/rom.ch8   # builds and runs a ROM
+zig build run -- path/to/rom.ch8   # builds and plays a ROM in the terminal
 zig build test                     # runs the unit tests and the test ROM suite
+zig build web                      # builds the browser page into zig-out/web
 ```
 
-## Running
+## Playing in the terminal
 
-`chip8 path/to/rom.ch8` runs the ROM inside the terminal, with no window of its own: the screen needs 66x20 cells, and a terminal with true colour.
+`chip8 path/to/rom.ch8` plays the ROM in the terminal you run it from: it needs 66x20 cells and true colour.
 `-` and `+` change the speed in instructions per frame, and `Esc` quits.
 
 The 16 keys of the CHIP-8 keypad sit on the left block of the keyboard, in the same grid:
@@ -49,7 +58,7 @@ CHIP-8 interpreters differ in a few details, the quirks, and a program runs as i
 - `octo` - the defaults of Octo, which most programs of the last decade expect, the CHIP-8 Archive's games among them.
 - `schip` - SUPER-CHIP, for programs written for it.
 
-### In the browser
+## Playing in the browser
 
 `zig build web` builds the browser version into `zig-out/web/`: the emulator compiled to WebAssembly and the page around it.
 Browsers do not run WebAssembly in a page opened as a file, so serve that folder, for example with `py -m http.server -d zig-out/web` (or `python3 -m http.server -d zig-out/web`), and open <http://localhost:8000>.
@@ -59,9 +68,7 @@ The archive has many more games: the ones made for plain CHIP-8 run here, those 
 Each cartridge runs with the quirks its archive entry declares, and a program loaded from disk with Octo's.
 Programs play with the same keys as the terminal, or with the keypad on the page.
 The buzzer is a real tone there, lasting as long as the program asks.
-It has a light and a dark theme, following the system setting until the theme button picks one.
-
-The page uses the [Press Start 2P](https://fonts.google.com/specimen/Press+Start+2P) and [VT323](https://fonts.google.com/specimen/VT323) fonts, shipped in `src/web/fonts/` under the SIL Open Font License, whose texts sit next to them.
+The page has a light and a dark theme, following the system setting until the theme button picks one.
 
 ## Testing
 
@@ -76,7 +83,7 @@ After a change that should alter a final screen, `zig build test -Dupdate-screen
 ## Layout
 
 - `src/core/` - the emulation core, with no dependency on a window, audio or the operating system, so the same code can back every frontend.
-- `src/desktop/` - the desktop frontend.
+- `src/desktop/` - the terminal frontend.
 - `src/web/` - the browser frontend: the WebAssembly side in Zig, and the page that drives it.
 - `tests/` - the test ROM suite and its reference screens.
 
@@ -85,3 +92,8 @@ After a change that should alter a final screen, `zig build test -Dupdate-screen
 - [Cowgod's Chip-8 Technical Reference](http://devernay.free.fr/hacks/chip8/C8TECH10.HTM) - the classic description of the instruction set.
 - [Tobias V. Langhoff, Guide to making a CHIP-8 emulator](https://tobiasvl.github.io/blog/write-a-chip-8-emulator/) - the behaviour that differs between interpreters, explained.
 - [Timendus' CHIP-8 test suite](https://github.com/Timendus/chip8-test-suite) - the test ROMs this emulator is checked against.
+
+## License
+
+chip8-zig is released under the MIT license: see `LICENSE`.
+The work of others it includes, from the Zig standard library and libvaxis to the browser page's fonts and games, is listed with its licenses in `THIRD-PARTY-NOTICES.md`.
