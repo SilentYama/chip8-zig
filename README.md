@@ -4,7 +4,12 @@ An emulator written in Zig for CHIP-8 and its two best-known extensions, SUPER-C
 
 It began as a CHIP-8 emulator, which gave it its name, and took on the extensions once CHIP-8 ran in full.
 There is no window: the screen is drawn in the terminal itself with half-block characters, two pixels to a character cell, the keypad is read with its key releases, as many games need, and the buzzer rings the terminal bell.
-The same core also builds to WebAssembly, for a browser page.
+The same core also builds to WebAssembly, for a browser page:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/page-dark.png">
+  <img src="docs/page-light.png" alt="The browser page: an orange console with a hex keypad, playing Civiliz8n, an XO-CHIP game, in its four colours, above the shelf of CHIP-8 cartridges.">
+</picture>
 
 - Terminal UI - a full-screen terminal program built on [libvaxis](https://github.com/rockorager/libvaxis), with eighteen free games built in, adjustable speed and a headless mode for scripts.
 - Classic CHIP-8 - every original instruction except 0NNN, which called the COSMAC VIP's own machine code, with quirk profiles for the COSMAC VIP, Octo and SUPER-CHIP, so a CHIP-8 program behaves as it did on the interpreter it was written for.
@@ -21,8 +26,12 @@ SUPER-CHIP extended it in 1991 on HP 48 calculators with a 128x64 mode, scrollin
 
 ## Building
 
-Requires [Zig](https://ziglang.org/download/) 0.17.1.
-Zig still changes between releases, so other versions may not build this code.
+Requires [Zig](https://ziglang.org/download/) 0.17.1, that version exactly: Zig still changes between releases, so others may not build this code.
+
+- Windows: `winget install zig.zig --version 0.17.1`, or the zip from the download page, unpacked and its folder added to `PATH`.
+- macOS and Linux: the archive for your system from the download page, unpacked and its folder added to `PATH`; a package manager may install another version, which `zig version` shows.
+
+Then, from the repository's folder:
 
 ```sh
 zig build                          # builds zig-out/bin/chip8
@@ -31,6 +40,8 @@ zig build run -- path/to/rom.ch8   # builds and plays a ROM in the terminal
 zig build test                     # runs the unit tests and the test ROM suite
 zig build web                      # builds the browser page into zig-out/web
 ```
+
+The program lands in `zig-out/bin/`, as `zig-out\bin\chip8.exe` on Windows and `zig-out/bin/chip8` elsewhere; `zig build run` builds it and starts it in one go.
 
 The browser page's JavaScript and CSS are checked with [Biome](https://biomejs.dev): `npm install` once, then `npm run lint`, or `npm run format` to fix what it finds.
 
@@ -91,7 +102,8 @@ On a phone the console fills the screen, with keys sized for thumbs, and the but
 
 ## Testing
 
-`zig build test` also runs the ROMs of [Timendus' CHIP-8 test suite](https://github.com/Timendus/chip8-test-suite) and compares the screen each one ends on with a reference in `tests/screens/`.
+`zig build test` runs the unit tests, plays every cartridge for ten seconds on the core with its quirks, and checks the attract screen's picture.
+It also runs the ROMs of [Timendus' CHIP-8 test suite](https://github.com/Timendus/chip8-test-suite) and compares the screen each one ends on with a reference in `tests/screens/`.
 The ROMs are not part of this repository: copy the `.ch8` files from the suite's `bin/` folder into `roms/test-suite/`, or the ROM tests are skipped.
 
 The suite runs ROMs 1 to 5 and 8: the CHIP-8 and IBM logos, Corax+, the flags test, the quirks test on CHIP-8 with the COSMAC VIP profile, on SUPER-CHIP with the modern and legacy profiles and on XO-CHIP with Octo's, and the scrolling test in the lores and hires of SUPER-CHIP and XO-CHIP; the emulator passes every check.
@@ -106,11 +118,15 @@ After a change that should alter a final screen, `zig build test -Dupdate-screen
 - `src/web/` - the browser frontend: the WebAssembly side in Zig, and the page that drives it.
 - `src/cartridges/` - the games the frontends offer, with their list, and the attract screen.
 - `tests/` - the test ROM suite and its reference screens.
+- `docs/` - the pictures in this README.
 
 ## References
 
 - [Cowgod's Chip-8 Technical Reference](http://devernay.free.fr/hacks/chip8/C8TECH10.HTM) - the classic description of the instruction set.
 - [Tobias V. Langhoff, Guide to making a CHIP-8 emulator](https://tobiasvl.github.io/blog/write-a-chip-8-emulator/) - the behaviour that differs between interpreters, explained.
+- [John Earnest, Mastering SuperChip](https://johnearnest.github.io/Octo/docs/SuperChip.html) - SUPER-CHIP's instructions in detail, with programming techniques in Octo.
+- [XO-CHIP specification](https://johnearnest.github.io/Octo/docs/XO-ChipSpecification.html) - the extension as Octo defines it.
+- [Gulrak's CHIP-8 Variant Opcode Table](https://chip8.gulrak.net/) - the instructions of CHIP-8, SUPER-CHIP, XO-CHIP and their kin side by side, with the quirks of each.
 - [Timendus' CHIP-8 test suite](https://github.com/Timendus/chip8-test-suite) - the test ROMs this emulator is checked against.
 
 ## License

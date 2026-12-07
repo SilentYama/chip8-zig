@@ -1,6 +1,6 @@
 # Cartridges
 
-The programs offered as cartridges, unmodified copies from the [CHIP-8 Archive](https://github.com/JohnEarnest/chip8Archive) (`roms/` folder, commit `761e3ff`), which places everything it holds under [Creative Commons 0](https://creativecommons.org/publicdomain/zero/1.0/).
+The programs the browser page and the terminal program offer as cartridges, unmodified copies from the [CHIP-8 Archive](https://github.com/JohnEarnest/chip8Archive) (`roms/` folder, commit `761e3ff`), which places everything it holds under [Creative Commons 0](https://creativecommons.org/publicdomain/zero/1.0/).
 
 | File | Title | Authors | Platform |
 |---|---|---|---|
@@ -23,5 +23,8 @@ The programs offered as cartridges, unmodified copies from the [CHIP-8 Archive](
 | `skyward.ch8` | Skyward | tann and JackieKircher | XO-CHIP |
 | `flutterby.ch8` | Flutter By | TomRintjema | XO-CHIP |
 
-The platform is the one the archive files each program under, and the page puts it on that shelf.
-The list in `root.zig` gives each one its title, authors, platform, the speed the archive recommends, the keys it reads, the quirks its archive entry declares and, for XO-CHIP, the colours it gives; `zig build web` copies the ROMs beside the page, with that list as `cartridges.json`.
+The platform is the one the archive files each program under, and the frontends put it on that shelf.
+The list in `root.zig` gives each one its title, authors, platform, the speed the archive recommends, the keys it reads, the quirks its archive entry declares and, for XO-CHIP, the colours it gives.
+The terminal program compiles the ROMs in, and `zig build web` copies them beside the page, with that list as `cartridges.json`.
+
+`root.zig` and `attract.zig`, the attract screen both frontends show until a cartridge is picked, are this project's own code, under its MIT license.

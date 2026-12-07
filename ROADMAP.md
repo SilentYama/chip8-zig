@@ -10,12 +10,17 @@ Status: `[ ]` to do · `[~]` in progress · `[x]` done (then swept to the archiv
 
 ## To do  (top = next)
 
+- [~] REPO - **README and repo page** - what a visitor of the repository sees first: pictures, how to build on each system, the live demo.
+  - [x] Picture of the browser page, in the theme GitHub shows; how to install Zig 0.17.1 on each system.
+  - [ ] Picture of the terminal UI.
+  - [ ] Link to the live demo, once it is on GitHub Pages.
+  - [ ] GitHub description and topics.
 - [ ] REPO - **Publication** - the repository goes public once the browser demo works locally.
-  - [ ] Public GitHub repository, after a check of the history for anything not meant to be public.
+  - [x] Check of the history for anything not meant to be public.
+  - [ ] Public GitHub repository.
   - [ ] CI: GitHub Actions running `zig build test` with the test ROMs on every push.
   - [ ] Browser demo deployed to GitHub Pages.
 - [ ] TOOLS - **Debugger panels** - registers, stack, memory and disassembly next to the screen in the terminal UI, with pause and single step.
-- [ ] REPO - **README and repo page** - GIF at the top, link to the live demo, GitHub topics.
 
 ## Done  (archive - one line per shipped milestone, newest first; detail in `CHANGELOG.md` + git)
 

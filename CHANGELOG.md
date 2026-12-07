@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.12.8] - 2026-12-07
+
+### Changed
+
+- **README** - opens with a picture of the browser page, in the light or the dark theme as GitHub shows it, says how to install Zig 0.17.1 on each system and where the program lands, and points to references for SUPER-CHIP and XO-CHIP.
+
 ## [0.12.7] - 2026-12-07
 
 Internal maintenance only; no user-facing changes.
