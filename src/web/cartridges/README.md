@@ -8,11 +8,12 @@ The programs the browser page offers as cartridges, unmodified copies from the [
 | `superpong.ch8` | Super Pong | offstatic |
 | `flightrunner.ch8` | Flight Runner | TodPunk |
 | `dinorun.ch8` | Dino Run | Andrezinrc |
-| `snek.ch8` | Snek | JohnEarnest |
+| `snake.ch8` | Snake | TimoTriisa |
 | `spacejam.ch8` | Spacejam! | WilliamDonnelly |
-| `piper.ch8` | Piper | Aeris, JordanMecom, LillianWang |
+| `fuse.ch8` | Fuse | JohnEarnest |
 | `outlaw.ch8` | Outlaw | JohnEarnest |
 | `danm8ku.ch8` | Danm8ku | buffi |
 
-All of them are plain CHIP-8 programs whose archive entries expect the COSMAC VIP's shift and load/store behaviour, the one this emulator has.
-The list in `../main.js` gives each one its title, authors, the speed the archive recommends and the keys it reads.
+All of them use plain CHIP-8 instructions only.
+The archive files Snake under SUPER-CHIP, but it draws on the 64x32 screen with CHIP-8 instructions alone and plays through on this emulator.
+The list in `../main.js` gives each one its title, authors, the speed the archive recommends, the keys it reads and the quirks its archive entry declares.

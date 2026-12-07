@@ -10,11 +10,6 @@ Status: `[ ]` to do · `[~]` in progress · `[x]` done (then swept to the archiv
 
 ## To do  (top = next)
 
-- [~] WEB - **Browser build** - wasm32 core with a canvas page, working locally before anything is published.
-  - [x] Core built for wasm32, with exports for loading a ROM, running a frame, the keys and the screen.
-  - [x] Canvas page with the keypad on the keyboard and a 60 Hz loop, a ROM loaded from disk, served from a local static server.
-  - [x] CC0 games from the CHIP-8 Archive to pick from.
-  - [ ] Cartridges reviewed with their quirks; Snek and Piper replaced by clearer games.
 - [ ] REPO - **Publication** - the repository goes public once the browser demo works locally.
   - [ ] Public GitHub repository, after a check of the history for anything not meant to be public.
   - [ ] CI: GitHub Actions running `zig build test` with the test ROMs on every push.
@@ -25,6 +20,7 @@ Status: `[ ]` to do · `[~]` in progress · `[x]` done (then swept to the archiv
 
 ## Done  (archive - one line per shipped milestone, newest first; detail in `CHANGELOG.md` + git)
 
+- [x] **Browser build** - wasm32 core in a pixel-console page with light and dark themes and nine CC0 cartridges with their archive quirks, tried locally. *(v0.6.1)*
 - [x] **Quirks** - six quirk settings with COSMAC VIP, Octo and SUPER-CHIP profiles; `--quirks` in the terminal, archive quirks for the cartridges. *(v0.6.0)*
 - [x] **Test ROM suite** - Timendus' ROMs 1-5 run headlessly in `zig build test`, each final screen compared with a text reference. *(v0.4.0)*
 - [x] **Terminal UI** - libvaxis frontend: half-block screen, 60 Hz loop with adjustable speed, keypad with key releases, terminal bell. *(v0.3.2)*

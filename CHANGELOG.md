@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-07
+
+### Changed
+
+- **Browser cartridges** - Snake, the classic game with food and no walls, replaces Snek, and Fuse, a take on Pipe Dream, replaces Piper, whose aim was hard to make out.
+
 ## [0.6.0] - 2026-12-07
 
 Programs now run with the behaviour of the interpreter they were written for.
