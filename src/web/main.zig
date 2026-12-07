@@ -94,6 +94,25 @@ export fn screenHeight() u32 {
     return Machine.hires_height;
 }
 
+/// Address of the flag registers, `flagCount()` bytes, which FX75 writes and
+/// FX85 reads. The page fills them after `load` with what the program saved
+/// before, and saves them when `takeFlagsSaved` says they changed.
+export fn flags() [*]u8 {
+    return &machine.flags;
+}
+
+/// How many flag registers there are.
+export fn flagCount() u32 {
+    return Machine.flag_count;
+}
+
+/// Whether FX75 has changed the flags since the last call.
+export fn takeFlagsSaved() bool {
+    const saved = machine.flags_saved;
+    machine.flags_saved = false;
+    return saved;
+}
+
 /// Whether the buzzer should be sounding right now.
 export fn isBeeping() bool {
     return machine.isBeeping();

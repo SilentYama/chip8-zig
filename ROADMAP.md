@@ -13,8 +13,9 @@ Status: `[ ]` to do · `[~]` in progress · `[x]` done (then swept to the archiv
 - [~] CORE - **SUPER-CHIP** - 128x64 screen, scrolling, big sprites and saved flags, in its modern and legacy flavours.
   - [x] 128x64 screen in the core, lores drawn as 2x2 blocks; the terminal and the page draw it, the terminal at 64x32 for lores in a small window.
   - [x] SUPER-CHIP instructions (hires and lores, scrolling, exit, 16x16 sprites, big font) with modern and legacy quirk profiles; the quirk settings outgrow one byte.
-  - [ ] Flags (FX75, FX85), kept by the frontends: browser storage in the page, a file in the user's data folder for the terminal.
+  - [x] Flags (FX75, FX85), kept by the frontends: browser storage in the page, a file in the user's data folder for the terminal.
   - [ ] Quirks and scrolling test ROMs on SUPER-CHIP in `zig build test`.
+- [ ] WEB - **Attract screen** - a hires CHIP-8 program of our own, written in Zig with readable instructions and ASCII-art glyphs, that runs in the page until a cartridge is picked: the emulator's name and a blinking "PICK A CARTRIDGE", like an arcade cabinet.
 - [ ] CORE - **XO-CHIP** - 64 KB of memory, two planes in four colours and pattern audio.
   - [ ] Long load (F000 NNNN) and the skips over it, register ranges (5XY2, 5XY3), 16 flags.
   - [ ] Plane select (FN01) and four-colour drawing, scrolling per plane.

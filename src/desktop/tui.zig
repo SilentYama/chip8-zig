@@ -14,6 +14,7 @@ const Allocator = std.mem.Allocator;
 const chip8 = @import("chip8");
 const vaxis = @import("vaxis");
 const Buzzer = @import("Buzzer.zig");
+const FlagStore = @import("FlagStore.zig");
 const Keypad = @import("Keypad.zig");
 const shared = @import("shared.zig");
 
@@ -95,8 +96,9 @@ const Size = enum {
 };
 
 /// Runs `machine`, already loaded with a ROM, until the user quits.
-/// `rom_name` is shown in the status line.
-pub fn run(io: Io, gpa: Allocator, environ_map: *std.process.Environ.Map, machine: *Machine, rom_name: []const u8) !void {
+/// `rom_name` is shown in the status line; `flag_store` saves the flags
+/// whenever the program changes them.
+pub fn run(io: Io, gpa: Allocator, environ_map: *std.process.Environ.Map, machine: *Machine, rom_name: []const u8, flag_store: *FlagStore) !void {
     var tty_buffer: [4096]u8 = undefined;
     var tty = try vaxis.Tty.init(io, &tty_buffer);
     defer tty.deinit();
@@ -139,6 +141,10 @@ pub fn run(io: Io, gpa: Allocator, environ_map: *std.process.Environ.Map, machin
             .winsize => |size| try vx.resize(gpa, writer, size),
         };
         ui.runFrame();
+        if (machine.flags_saved) {
+            machine.flags_saved = false;
+            flag_store.save(io, &machine.flags);
+        }
         ui.draw(vx.window());
         try vx.render(writer);
         if (ui.buzzer.update(machine.isBeeping())) {

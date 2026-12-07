@@ -14,6 +14,6 @@ The programs the browser page offers as cartridges, unmodified copies from the [
 | `outlaw.ch8` | Outlaw | JohnEarnest |
 | `danm8ku.ch8` | Danm8ku | buffi |
 
-All of them use plain CHIP-8 instructions only.
-The archive files Snake under SUPER-CHIP, but it draws on the 64x32 screen with CHIP-8 instructions alone and plays through on this emulator.
+All of them draw on CHIP-8's 64x32 screen.
+The archive files Snake under SUPER-CHIP: it keeps its record in SUPER-CHIP's flag registers (FX75, FX85), and uses nothing else of SUPER-CHIP.
 The list in `../main.js` gives each one its title, authors, the speed the archive recommends, the keys it reads and the quirks its archive entry declares.

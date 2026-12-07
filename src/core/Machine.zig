@@ -1,7 +1,7 @@
 //! The CHIP-8 machine: memory, registers, stack, timers, screen and keypad,
 //! plus the fetch-decode-execute step that drives them. It also runs the
 //! instructions SUPER-CHIP added: the 128x64 hires mode, scrolling, 16x16
-//! sprites and the big font.
+//! sprites, the big font and the flag registers.
 //!
 //! This file is itself the `Machine` struct (Zig's file-as-struct convention):
 //! the fields declared below are the machine's fields, and
@@ -9,9 +9,10 @@
 //!
 //! The machine never touches the operating system: it does not allocate, read
 //! files, look at a clock or draw randomness of its own. The frontend hands it
-//! the ROM bytes, a random seed, the key states and a 60 Hz timer tick, and
-//! reads back the screen and the buzzer state. That is what lets the same code
-//! run on the desktop, in a browser and in deterministic tests.
+//! the ROM bytes, a random seed, the key states, the saved flags and a 60 Hz
+//! timer tick, and reads back the screen, the buzzer state and the flags to
+//! save. That is what lets the same code run on the desktop, in a browser and
+//! in deterministic tests.
 //!
 //! The SUPER-CHIP instructions run under every quirk profile. On the COSMAC
 //! VIP their words were calls into machine code, which no CHIP-8 program can
@@ -48,6 +49,10 @@ pub const lores_height = 32;
 /// How many nested subroutine calls fit. The COSMAC VIP had room for 12 return
 /// addresses; 16 is what most modern references and test ROMs assume.
 pub const stack_depth = 16;
+
+/// How many flag registers FX75 and FX85 reach. SUPER-CHIP 1.1 had 8 and a
+/// SUPER-CHIP program asks for no more; XO-CHIP has 16.
+pub const flag_count = 16;
 
 comptime {
     // SAFETY: both fonts must sit below the program area, or loading a ROM would overwrite them.
@@ -106,6 +111,14 @@ display: [hires_width * hires_height]bool,
 /// Whether the screen is in SUPER-CHIP's hires mode, 128x64, rather than
 /// lores, CHIP-8's 64x32. 00FF and 00FE switch it.
 hires: bool,
+/// SUPER-CHIP's flag registers, written by FX75 and read by FX85. On the
+/// HP 48 they outlived the program, and games keep high scores in them, so
+/// the frontend fills them before the program starts and saves them when
+/// `flags_saved` says so.
+flags: [flag_count]u8,
+/// Set by FX75: the flags changed and the frontend should save them. The
+/// frontend clears it once it has.
+flags_saved: bool,
 /// The hexadecimal keypad, indexed by key 0x0-0xF (true while held down).
 keys: [16]bool,
 /// The key that FX0A has seen pressed and now waits to see released, or
@@ -137,6 +150,8 @@ pub fn init(seed: u64, quirks: Quirks) Machine {
         .sound_timer = 0,
         .display = @splat(false),
         .hires = false,
+        .flags = @splat(0),
+        .flags_saved = false,
         .keys = @splat(false),
         .pending_key = null,
         .display_ready = true,
@@ -298,8 +313,8 @@ fn execute(self: *Machine, instruction: Instruction) StepError!void {
                 else => return error.InvalidOpcode,
             }
         },
-        // FX07-FX65: timers, waiting for a key, I arithmetic, fonts, BCD,
-        // register dump and load.
+        // FX07-FX85: timers, waiting for a key, I arithmetic, fonts, BCD,
+        // register dump and load, flags.
         0xF => try self.miscellaneous(instruction),
     }
 }
@@ -423,6 +438,13 @@ fn miscellaneous(self: *Machine, instruction: Instruction) StepError!void {
             for (0..@as(usize, x) + 1) |r| self.v[r] = self.byteAtI(r).*;
             if (self.quirks.memory_increments_i) self.i +%= @as(u16, x) + 1;
         },
+        // FX75 saves V0 through VX in the flags, for the frontend to keep,
+        // and FX85 loads them back (SUPER-CHIP).
+        0x75 => {
+            @memcpy(self.flags[0 .. @as(usize, x) + 1], self.v[0 .. @as(usize, x) + 1]);
+            self.flags_saved = true;
+        },
+        0x85 => @memcpy(self.v[0 .. @as(usize, x) + 1], self.flags[0 .. @as(usize, x) + 1]),
         else => return error.InvalidOpcode,
     }
 }
@@ -1335,6 +1357,32 @@ test "00FD ends the program and leaves pc on it" {
     try machine.loadRom(&.{ 0x00, 0xFD });
     try testing.expectError(error.Exited, machine.step());
     try testing.expectEqual(@as(u12, program_start), machine.pc);
+}
+
+test "FX75 saves V0 to VX in the flags and FX85 loads them back" {
+    var machine = try testRun(&.{
+        0x60, 0x11, // 0x200: V0 = 0x11
+        0x61, 0x22, // 0x202: V1 = 0x22
+        0x62, 0x33, // 0x204: V2 = 0x33, which F175 must not save
+        0xF1, 0x75, // 0x206: save V0-V1 in the flags
+        0x60, 0x00, // 0x208: V0 = 0
+        0x61, 0x00, // 0x20A: V1 = 0
+        0xF1, 0x85, // 0x20C: load V0-V1 from the flags
+    }, 4);
+    try testing.expectEqualSlices(u8, &.{ 0x11, 0x22, 0 }, machine.flags[0..3]);
+    try testing.expect(machine.flags_saved);
+
+    for (0..3) |_| try machine.step();
+    try testing.expectEqualSlices(u8, &.{ 0x11, 0x22, 0x33 }, machine.v[0..3]);
+}
+
+test "FX85 loads the flags a frontend restored" {
+    var machine: Machine = .init(0, .superchip);
+    try machine.loadRom(&.{ 0xFF, 0x85 }); // load V0-VF from the flags
+    for (&machine.flags, 0..) |*flag, index| flag.* = @intCast(index + 1);
+    try machine.step();
+    try testing.expectEqualSlices(u8, &machine.flags, &machine.v);
+    try testing.expect(!machine.flags_saved);
 }
 
 test "FX30 points I at the big glyph for the low nibble of VX" {

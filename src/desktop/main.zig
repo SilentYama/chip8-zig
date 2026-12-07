@@ -6,6 +6,7 @@ const std = @import("std");
 const Io = std.Io;
 const chip8 = @import("chip8");
 const vaxis = @import("vaxis");
+const FlagStore = @import("FlagStore.zig");
 const headless = @import("headless.zig");
 const tui = @import("tui.zig");
 
@@ -61,9 +62,17 @@ pub fn main(init: std.process.Init) !void {
     try machine.loadRom(rom);
 
     if (run_headless) {
+        // The headless runner leaves the flags file alone, so what it prints
+        // depends on the ROM and nothing else.
         try headless.run(io, &machine);
     } else {
-        try tui.run(io, init.gpa, init.environ_map, &machine, std.fs.path.basename(path));
+        var flag_store: FlagStore = try .init(arena, init.environ_map, rom);
+        flag_store.load(io, &machine.flags);
+        try tui.run(io, init.gpa, init.environ_map, &machine, std.fs.path.basename(path), &flag_store);
+        // Reported here, once the terminal is back to normal.
+        if (flag_store.save_error) |err| {
+            std.debug.print("could not save the flags to {s}: {t}\n", .{ flag_store.path.?, err });
+        }
     }
 }
 
@@ -92,5 +101,6 @@ test {
     // Zig compiles, and so runs, only the tests of files something references;
     // this pulls the frontend's tested files into `zig build test`.
     _ = @import("Buzzer.zig");
+    _ = @import("FlagStore.zig");
     _ = @import("Keypad.zig");
 }

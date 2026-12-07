@@ -397,7 +397,8 @@ function loadProgram(name, bytes, cartridge = null) {
   // Keys held now stay held in the new machine.
   for (const [key, button] of keyButtons) chip8.setKey(key, button.hasAttribute("data-held"));
 
-  program = { name, bytes, cartridge };
+  program = { name, bytes, cartridge, flagsKey: flagsKey(bytes) };
+  restoreFlags();
   slotElement.textContent = name;
   CARTRIDGES.forEach((entry, index) => {
     cartridgeButtons[index].setAttribute("aria-pressed", String(entry === cartridge));
@@ -406,6 +407,47 @@ function loadProgram(name, bytes, cartridge = null) {
   resetButton.disabled = false;
   setRunning(true);
   focusScreen();
+}
+
+/**
+ * The localStorage key for a program's flags: its length and an FNV-1a hash
+ * of its bytes, so a game finds its flags again whatever its file is called.
+ */
+function flagsKey(bytes) {
+  let hash = 0x811c9dc5;
+  for (const byte of bytes) hash = Math.imul(hash ^ byte, 0x01000193) >>> 0;
+  return `flags-${bytes.length}-${hash.toString(16).padStart(8, "0")}`;
+}
+
+/** The machine's flag registers, FX75 and FX85's, as a fresh view of the module's memory. */
+function flagsView() {
+  return new Uint8Array(chip8.memory.buffer, chip8.flags(), chip8.flagCount());
+}
+
+/**
+ * Fills the flags of the program just loaded with what it saved on an
+ * earlier visit, kept as hex, two digits a byte. Storage can be off, in a
+ * private window for one: the flags then last as long as the page.
+ */
+function restoreFlags() {
+  let saved = null;
+  try {
+    saved = localStorage.getItem(program.flagsKey);
+  } catch {}
+  if (!saved) return;
+  const view = flagsView();
+  for (let i = 0; i < view.length && 2 * i + 2 <= saved.length; i++) {
+    view[i] = Number.parseInt(saved.slice(2 * i, 2 * i + 2), 16);
+  }
+}
+
+/** Saves the flags if the program changed them with FX75 since the last check. */
+function saveFlagsIfChanged() {
+  if (!chip8.takeFlagsSaved()) return;
+  const hex = Array.from(flagsView(), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  try {
+    localStorage.setItem(program.flagsKey, hex);
+  } catch {}
 }
 
 /** Gives the screen the keyboard focus, so keys go to the program and not to the last button used. */
@@ -477,6 +519,8 @@ function frameLoop(now) {
 
 function runFrame() {
   const status = chip8.runFrame(speed);
+  // Before any stop is handled: a program may save its high score and end.
+  saveFlagsIfChanged();
   if (status === 0) return;
   stopped = true;
   setRunning(false);

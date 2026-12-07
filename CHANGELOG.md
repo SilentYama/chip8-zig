@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.7.2] - 2026-12-07
+
+### Added
+
+- **Saved high scores** - SUPER-CHIP games keep their flag registers (FX75, FX85) between runs: the terminal in a file in the user's data folder, the page in the browser's storage.
+
+### Fixed
+
+- **Snake's game over** - Snake no longer stops when the snake dies, and keeps its record for the next game.
+
 ## [0.7.1] - 2026-12-07
 
 ### Added
