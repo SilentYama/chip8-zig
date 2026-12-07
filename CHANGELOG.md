@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-07
+
+### Added
+
+- **Phone layout** - on a phone the console fills the screen, with taller keys and controls sized for fingers, and the button beside the name opens a full-screen menu with the load slot, the cartridges by platform, Machine and the theme.
+
 ## [0.11.0] - 2026-12-07
 
 ### Changed

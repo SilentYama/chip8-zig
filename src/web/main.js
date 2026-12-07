@@ -292,6 +292,13 @@ const behaviourAboutElement = document.getElementById("behaviour-about");
 const quirkList = document.getElementById("quirk-list");
 const behaviourNote = document.getElementById("behaviour-note");
 const colourInputs = [...machineDialog.querySelectorAll("input[type=color]")];
+const menuButton = document.getElementById("menu-button");
+const menuDialog = document.getElementById("menu-dialog");
+const menuShelves = document.getElementById("menu-shelves");
+const menuFileInput = document.getElementById("menu-rom-file");
+const menuMachine = document.getElementById("menu-machine");
+const menuMachineNote = document.getElementById("menu-machine-note");
+const menuThemeName = document.getElementById("menu-theme-name");
 const consoleElement = document.querySelector(".console");
 
 /** The cartridges' buttons, in the order of CARTRIDGES. */
@@ -358,6 +365,7 @@ async function start() {
   }
   wireControls();
   buildCartridges();
+  wireMenu();
   wireMachine();
   // The console shows its attract screen, its own CHIP-8 program, until a
   // cartridge is picked; it is running, so the power light is on.
@@ -473,16 +481,7 @@ function buildKeypad() {
  */
 function wireTheme() {
   const systemDark = matchMedia("(prefers-color-scheme: dark)");
-  themeButton.addEventListener("click", () => {
-    const theme = root.dataset.theme === "dark" ? "light" : "dark";
-    root.dataset.theme = theme;
-    try {
-      localStorage.setItem("theme", theme);
-    } catch {
-      // Storage can be off; the choice then lasts until the page closes.
-    }
-    showTheme();
-  });
+  themeButton.addEventListener("click", switchTheme);
   // Without a choice of their own, visitors follow the system setting as it changes.
   systemDark.addEventListener("change", () => {
     let saved = null;
@@ -496,8 +495,22 @@ function wireTheme() {
   showTheme();
 }
 
+/** Switches to the other theme and keeps the choice, from the header's button or the menu's. */
+function switchTheme() {
+  const theme = root.dataset.theme === "dark" ? "light" : "dark";
+  root.dataset.theme = theme;
+  try {
+    localStorage.setItem("theme", theme);
+  } catch {
+    // Storage can be off; the choice then lasts until the page closes.
+  }
+  showTheme();
+}
+
 function showTheme() {
-  themeButton.textContent = root.dataset.theme === "dark" ? "Light theme" : "Dark theme";
+  const label = root.dataset.theme === "dark" ? "Light theme" : "Dark theme";
+  themeButton.textContent = label;
+  menuThemeName.textContent = label;
   readPalette();
 }
 
@@ -563,19 +576,22 @@ function rgbToHex(rgb) {
   return `#${rgb.map((value) => value.toString(16).padStart(2, "0")).join("")}`;
 }
 
+/** Starts the file chosen in `input`, the page's load slot or the menu's. */
+async function loadChosenFile(input) {
+  const file = input.files[0];
+  if (!file) return;
+  startAudio();
+  // A cartridge's recommended speed belongs to that game, so a file from
+  // disk starts again from the default.
+  speed = DEFAULT_SPEED;
+  showSpeed();
+  loadProgram(file.name, new Uint8Array(await file.arrayBuffer()));
+  // Let the same file be chosen again later.
+  input.value = "";
+}
+
 function wireControls() {
-  fileInput.addEventListener("change", async () => {
-    const file = fileInput.files[0];
-    if (!file) return;
-    startAudio();
-    // A cartridge's recommended speed belongs to that game, so a file from
-    // disk starts again from the default.
-    speed = DEFAULT_SPEED;
-    showSpeed();
-    loadProgram(file.name, new Uint8Array(await file.arrayBuffer()));
-    // Let the same file be chosen again later.
-    fileInput.value = "";
-  });
+  fileInput.addEventListener("change", () => loadChosenFile(fileInput));
 
   runButton.addEventListener("click", () => setRunning(!running));
   resetButton.addEventListener("click", () => {
@@ -585,8 +601,8 @@ function wireControls() {
   document.getElementById("faster").addEventListener("click", () => changeSpeed(1));
 
   window.addEventListener("keydown", (event) => {
-    // With the Machine panel open, keys belong to its controls.
-    if (event.ctrlKey || event.altKey || event.metaKey || machineDialog.open) return;
+    // With the Machine panel or the menu open, keys belong to their controls.
+    if (event.ctrlKey || event.altKey || event.metaKey || machineDialog.open || menuDialog.open) return;
     const key = keysByCode.get(event.code);
     if (key !== undefined) {
       event.preventDefault();
@@ -606,9 +622,9 @@ function wireControls() {
   // would press it again: restart the cartridge, pause the program. The
   // focus goes back to the screen instead. A button pressed from the
   // keyboard (detail 0) keeps it, so keyboard users stay where they are.
-  // The Machine panel keeps the focus on its own buttons until it closes.
+  // The Machine panel and the menu keep the focus on their own buttons until they close.
   document.addEventListener("click", (event) => {
-    if (program && event.detail > 0 && event.target.closest("button") && !machineDialog.open) focusScreen();
+    if (program && event.detail > 0 && event.target.closest("button") && !machineDialog.open && !menuDialog.open) focusScreen();
   });
   window.addEventListener("keyup", (event) => {
     const key = keysByCode.get(event.code);
@@ -760,6 +776,179 @@ function wireMachine() {
     showBehaviourNote();
   });
   machineDialog.addEventListener("close", closedMachine);
+}
+
+/** The menu's shelves, in the order of PLATFORMS: each one's platform key, the button that opens it and its list. */
+const menuShelfParts = [];
+/** The "in slot" mark of each cartridge's row in the menu, by entry of CARTRIDGES. */
+const menuInSlot = new Map();
+/** Whether the program ran when the menu opened, so that closing it resumes the program. */
+let resumeAfterMenu = false;
+/** What closing the menu goes on to: starting a cartridge or a file, or opening the Machine panel; null for nothing. */
+let afterMenu = null;
+
+/**
+ * The phone's menu, over the whole screen: the load slot, the cartridges by
+ * platform, Machine and the theme, which a phone has no room for beside the
+ * console. Picking a cartridge or a file closes the menu and starts it;
+ * closing it otherwise gives the program back as it was, since it waits
+ * while the menu is open.
+ */
+function wireMenu() {
+  buildMenuShelves();
+  menuButton.addEventListener("click", openMenu);
+  document.getElementById("menu-close").addEventListener("click", () => menuDialog.close());
+  menuFileInput.addEventListener("change", () => {
+    afterMenu = () => loadChosenFile(menuFileInput);
+    menuDialog.close();
+  });
+  menuMachine.addEventListener("click", () => {
+    if (!program) return;
+    afterMenu = openMachine;
+    menuDialog.close();
+  });
+  document.getElementById("menu-theme").addEventListener("click", switchTheme);
+  menuDialog.addEventListener("close", closedMenu);
+}
+
+/**
+ * Builds a shelf in the menu for each platform: a button with its name and
+ * number of cartridges that opens and closes it, and a row for each of its
+ * cartridges, with the same shell colours as on the page.
+ */
+function buildMenuShelves() {
+  for (const { key, name } of PLATFORMS) {
+    const cartridges = CARTRIDGES.filter((cartridge) => PLATFORMS[declaredPlatform(cartridge)].key === key);
+
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "menu-shelf-toggle";
+    toggle.setAttribute("aria-controls", `menu-list-${key}`);
+    const shelfName = document.createElement("span");
+    shelfName.className = "menu-shelf-name";
+    shelfName.textContent = name;
+    const count = document.createElement("span");
+    count.className = "menu-shelf-count";
+    count.append(`${cartridges.length} cartridges`, chevron());
+    toggle.append(shelfName, count);
+
+    const list = document.createElement("div");
+    list.className = "menu-cartridges";
+    list.id = `menu-list-${key}`;
+    cartridges.forEach((cartridge, index) => list.append(menuRow(cartridge, index)));
+
+    const part = { key, toggle, list };
+    toggle.addEventListener("click", () => setShelfOpen(part, toggle.getAttribute("aria-expanded") !== "true"));
+    setShelfOpen(part, false);
+    menuShelfParts.push(part);
+    const shelf = document.createElement("div");
+    shelf.append(toggle, list);
+    menuShelves.append(shelf);
+  }
+}
+
+/** A cartridge's row in the menu, `index` being its place on its shelf, which picks its shell colour. */
+function menuRow(cartridge, index) {
+  const row = document.createElement("button");
+  row.type = "button";
+  row.className = "menu-cartridge";
+  row.setAttribute("aria-label", `${cartridge.title}, by ${cartridge.authors}`);
+
+  const icon = document.createElement("span");
+  icon.className = "mini-cartridge";
+  icon.setAttribute("aria-hidden", "true");
+  icon.style.setProperty("--cartridge", CARTRIDGE_COLORS[index % CARTRIDGE_COLORS.length]);
+  const text = document.createElement("span");
+  text.className = "menu-cartridge-text";
+  const title = document.createElement("span");
+  title.className = "menu-cartridge-title";
+  title.textContent = cartridge.title;
+  const authors = document.createElement("span");
+  authors.className = "menu-cartridge-authors";
+  authors.textContent = cartridge.authors;
+  text.append(title, authors);
+  const inSlot = document.createElement("span");
+  inSlot.className = "menu-in-slot";
+  inSlot.textContent = "In slot";
+  inSlot.hidden = true;
+  row.append(icon, text, inSlot);
+  if (cartridge.colors) {
+    const swatches = document.createElement("span");
+    swatches.className = "cartridge-palette";
+    swatches.setAttribute("aria-hidden", "true");
+    for (const color of cartridge.colors) {
+      const swatch = document.createElement("span");
+      swatch.style.background = color;
+      swatches.append(swatch);
+    }
+    row.append(swatches);
+  }
+
+  row.addEventListener("click", () => {
+    afterMenu = () => insertCartridge(cartridge);
+    menuDialog.close();
+  });
+  menuInSlot.set(cartridge, inSlot);
+  return row;
+}
+
+/** The arrow of a shelf's button, pointing right; CSS turns it down while the shelf is open. */
+function chevron() {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  for (const [name, value] of Object.entries({ width: 12, height: 12, viewBox: "0 0 12 12", "aria-hidden": "true", "shape-rendering": "crispEdges" })) {
+    svg.setAttribute(name, String(value));
+  }
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("d", "M3 1h2v2h2v2h2v2h-2v2h-2v2h-2z");
+  path.setAttribute("fill", "currentColor");
+  svg.append(path);
+  return svg;
+}
+
+function setShelfOpen(part, open) {
+  part.toggle.setAttribute("aria-expanded", String(open));
+  part.list.hidden = !open;
+}
+
+/**
+ * Pauses the program and opens the menu, with the shelf of the cartridge in
+ * the slot open (the CHIP-8 one when the slot holds none) and the others
+ * closed.
+ */
+function openMenu() {
+  resumeAfterMenu = running;
+  afterMenu = null;
+  if (program) {
+    setRunning(false);
+    // A stopped program keeps the reason it stopped in the status line.
+    if (!stopped) setStatus(`${program.name} is paused while the menu is open.`);
+  }
+  const current = program?.cartridge ? PLATFORMS[declaredPlatform(program.cartridge)].key : PLATFORMS[0].key;
+  for (const part of menuShelfParts) setShelfOpen(part, part.key === current);
+  for (const [cartridge, inSlot] of menuInSlot) inSlot.hidden = cartridge !== program?.cartridge;
+  menuMachine.setAttribute("aria-disabled", String(!program));
+  menuMachineNote.textContent = program ? `For ${program.name}` : "Pick a cartridge first";
+  menuDialog.showModal();
+}
+
+/**
+ * After the menu closes: gives the program back as the menu found it, then
+ * goes on to what was picked in it, if anything: a new program starts
+ * afresh, and the Machine panel pauses this one again.
+ */
+function closedMenu() {
+  const next = afterMenu;
+  afterMenu = null;
+  if (resumeAfterMenu) {
+    setRunning(true);
+  } else if (program && !stopped) {
+    setStatus(`${program.name} is paused.`);
+  }
+  if (next) {
+    next();
+  } else if (program) {
+    focusScreen();
+  }
 }
 
 /** How long a tap on the Machine button shows its tooltip, where no hover keeps it up. */

@@ -182,6 +182,22 @@ h1 {
   }
 }
 
+/* The menu's button: on a phone only, where it stands for the header's
+   links and the cartridges (see Phone, at the end). */
+.menu-button {
+  display: none;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  cursor: pointer;
+}
+
 /* Machine waits for a program in the slot. */
 .nav-button[aria-disabled="true"] {
   opacity: 0.55;
@@ -1015,6 +1031,271 @@ legend.dialog-label {
   }
 }
 
+/* The phone's menu: the whole screen in the console's ink, the cartridges by
+   platform scrolling between the head and the foot. */
+
+.menu-dialog {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--ink);
+  color: var(--cap);
+  font-family: var(--text-font);
+  font-size: 20px;
+  line-height: 1.25;
+}
+
+.menu-dialog :focus-visible {
+  outline-color: var(--pixel);
+}
+
+.menu {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  height: 100%;
+  padding: 12px 20px 20px;
+}
+
+.menu-head {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.menu-title {
+  font-family: var(--pixel-font);
+  font-size: 16px;
+}
+
+.menu-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.menu-load {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  border: 3px dashed var(--bezel-text);
+  color: var(--bezel-text);
+  font-family: var(--pixel-font);
+  font-size: 9px;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.menu-load:focus-within {
+  outline: 3px solid var(--pixel);
+  outline-offset: 3px;
+}
+
+/* Like the load slot on the page: in the page for the keyboard, unseen. */
+.menu-load input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.menu-shelves {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* A shelf's name, the number of its cartridges and an arrow that turns down
+   while it is open. */
+.menu-shelf-toggle {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-bottom: 3px dotted var(--light-off);
+  background: none;
+  color: var(--cap);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.menu-shelf-name {
+  font-family: var(--pixel-font);
+  font-size: 10px;
+}
+
+.menu-shelf-count {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  color: var(--bezel-text);
+  font-size: 18px;
+}
+
+.menu-shelf-toggle[aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
+
+.menu-cartridges {
+  display: flex;
+  flex-direction: column;
+  padding-top: 4px;
+}
+
+/* The display above would show a closed shelf's list. */
+.menu-cartridges[hidden] {
+  display: none;
+}
+
+.menu-cartridge {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  min-height: 46px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--cap);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* A cartridge drawn small: its shell's colour, from --cartridge, around a paper label. */
+.mini-cartridge {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: 30px;
+}
+
+.mini-cartridge::before {
+  content: "";
+  height: 4px;
+  margin: 0 6px;
+  background: var(--cartridge);
+}
+
+.mini-cartridge::after {
+  content: "";
+  height: 7px;
+  border: solid var(--cartridge);
+  border-width: 3px 4px 6px;
+  background: var(--cap);
+}
+
+.menu-cartridge-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.menu-cartridge-title {
+  font-family: var(--pixel-font);
+  font-size: 9px;
+  text-transform: uppercase;
+}
+
+.menu-cartridge-authors {
+  color: var(--bezel-text);
+  font-size: 17px;
+}
+
+/* The cartridge in the slot says so, with a lit square like the power light. */
+.menu-in-slot {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  align-items: center;
+  margin-left: auto;
+  color: var(--pixel);
+  font-family: var(--pixel-font);
+  font-size: 7px;
+  text-transform: uppercase;
+}
+
+.menu-in-slot::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  background: var(--pixel);
+}
+
+.menu-in-slot[hidden] {
+  display: none;
+}
+
+/* An XO-CHIP cartridge's four colours, on the right unless it is in the slot. */
+.menu-cartridge .cartridge-palette {
+  flex: none;
+  margin-left: auto;
+}
+
+.menu-in-slot:not([hidden]) + .cartridge-palette {
+  display: none;
+}
+
+.menu-cartridge .cartridge-palette span {
+  box-shadow: 0 0 0 2px var(--light-off);
+}
+
+.menu-foot {
+  display: flex;
+  flex-direction: column;
+  padding-top: 10px;
+  border-top: 3px dotted var(--light-off);
+}
+
+.menu-item {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--cap);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.menu-item-name {
+  font-family: var(--pixel-font);
+  font-size: 10px;
+  text-transform: uppercase;
+}
+
+.menu-item-note {
+  color: var(--bezel-text);
+  font-size: 18px;
+}
+
+.menu-item[aria-disabled="true"] {
+  cursor: default;
+}
+
+.menu-item[aria-disabled="true"] .menu-item-name {
+  opacity: 0.55;
+}
+
 /* Footer */
 
 .footer {
@@ -1042,17 +1323,154 @@ legend.dialog-label {
   color: var(--text);
 }
 
+/* Phone: the console alone, sized for thumbs. The header's links and the
+   cartridges move into the full-screen menu that its button opens; the
+   keys grow taller and fill the width; the controls go in rows, the buttons
+   above and each readout below across the width, with speed steps as large
+   as a fingertip. */
 @media (max-width: 600px) {
   .page {
-    padding: 24px 16px 40px;
+    gap: 16px;
+    padding: 12px 16px 40px;
+  }
+
+  .masthead {
+    flex-wrap: nowrap;
+    gap: 8px;
+    justify-content: flex-start;
+  }
+
+  .menu-button {
+    display: flex;
+  }
+
+  .masthead h1 {
+    font-size: 16px;
+  }
+
+  .masthead nav,
+  .cartridges {
+    display: none;
   }
 
   .console {
-    padding: 18px;
+    gap: 14px;
+    padding: 14px;
+  }
+
+  .console-main {
+    gap: 14px;
   }
 
   .bezel {
-    padding: 14px 14px 12px;
+    padding: 10px 12px;
+  }
+
+  /* The keys say what they are without it. */
+  #keypad-label {
+    display: none;
+  }
+
+  .keypad {
+    max-width: none;
+    gap: 8px;
+  }
+
+  .key {
+    height: 56px;
+  }
+
+  /* Smaller, so the label above the screen fits beside the lights. */
+  .bezel-label {
+    font-size: 7px;
+  }
+
+  .console-controls {
+    display: grid;
+    grid-template-areas:
+      "run reset sound"
+      "readouts readouts readouts";
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    gap: 12px;
+    align-items: center;
+  }
+
+  /* The buttons take places in the grid above of their own. */
+  .button-row {
+    display: contents;
+  }
+
+  #run {
+    grid-area: run;
+  }
+
+  #reset {
+    grid-area: reset;
+  }
+
+  .sound {
+    grid-area: sound;
+  }
+
+  /* The slot and the speed side by side: the program's name takes what the
+     speed leaves, cut short if need be, since the status line gives it whole. */
+  .readouts {
+    display: flex;
+    grid-area: readouts;
+    gap: 8px;
+  }
+
+  .readout {
+    min-height: 44px;
+  }
+
+  .readout-slot {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  /* Read out, not shown: the name says what it is. */
+  .readout-slot .readout-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .readout-speed {
+    flex: none;
+    gap: 0;
+    padding-right: 0;
+  }
+
+  .readout-speed .readout-label {
+    margin-right: 6px;
+  }
+
+  .console .pixel-button {
+    min-height: 44px;
+    padding: 0 10px;
+  }
+
+  .speed-step {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  /* As wide as the readout lets it be, and no wider. */
+  #slot {
+    min-width: 0;
+    max-width: none;
+  }
+}
+
+/* A short phone, such as an iPhone SE: shorter keys, so that the controls
+   under them stay on the screen too. */
+@media (max-width: 600px) and (max-height: 700px) {
+  .key {
+    height: 46px;
   }
 }
 

@@ -25,6 +25,12 @@
 <body>
   <div class="page">
     <header class="masthead">
+      <!-- Shown on a phone, where the cartridges, Machine and the theme move into the full-screen menu. -->
+      <button type="button" class="menu-button" id="menu-button" aria-label="Menu: cartridges, machine and theme" aria-haspopup="dialog">
+        <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" shape-rendering="crispEdges">
+          <path d="M2 3h16v3h-16zM2 9h16v3h-16zM2 15h16v3h-16z" fill="currentColor"/>
+        </svg>
+      </button>
       <h1>CHIP-8<span class="accent">.zig</span></h1>
       <nav>
         <a href="#cartridges">Cartridges</a>
@@ -78,11 +84,11 @@
 
         <div class="console-controls">
           <div class="readouts">
-            <div class="readout">
+            <div class="readout readout-slot">
               <span class="readout-label">Slot</span>
               <span class="readout-value" id="slot">Empty</span>
             </div>
-            <div class="readout">
+            <div class="readout readout-speed">
               <span class="readout-label" id="speed-label">Speed</span>
               <button type="button" class="speed-step" id="slower" aria-label="Fewer instructions per frame">-</button>
               <output class="readout-value" id="speed" aria-labelledby="speed-label">11</output>
@@ -146,6 +152,39 @@
         Each one runs with the quirks its archive entry declares and, on XO-CHIP, in its colours; the archive has many more, which load from disk too.
       </p>
     </section>
+
+    <!-- The phone's menu, over the whole screen: the load slot, the cartridges
+         by platform, Machine and the theme. main.js fills the shelves from its
+         cartridge list and pauses the program while the menu is open. -->
+    <dialog class="menu-dialog" id="menu-dialog" aria-label="Menu">
+      <div class="menu">
+        <div class="menu-head">
+          <button type="button" class="dialog-close" id="menu-close" aria-label="Close the menu">
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" shape-rendering="crispEdges">
+              <path d="M2 2h2v2h-2zM4 4h2v2h-2zM6 6h4v4h-4zM10 4h2v2h-2zM12 2h2v2h-2zM4 10h2v2h-2zM2 12h2v2h-2zM10 10h2v2h-2zM12 12h2v2h-2z" fill="currentColor"/>
+            </svg>
+          </button>
+          <span class="menu-title">CHIP-8<span class="accent">.zig</span></span>
+        </div>
+        <nav class="menu-body" aria-labelledby="menu-cartridges-title">
+          <h2 id="menu-cartridges-title">Cartridges</h2>
+          <label class="menu-load">
+            <input type="file" id="menu-rom-file" accept=".ch8,.c8,.sc8,.xo8">
+            + Load .ch8 .sc8 .xo8
+          </label>
+          <div class="menu-shelves" id="menu-shelves"></div>
+        </nav>
+        <div class="menu-foot">
+          <button type="button" class="menu-item" id="menu-machine">
+            <span class="menu-item-name">Machine</span>
+            <span class="menu-item-note" id="menu-machine-note">Pick a cartridge first</span>
+          </button>
+          <button type="button" class="menu-item" id="menu-theme">
+            <span class="menu-item-name" id="menu-theme-name">Dark theme</span>
+          </button>
+        </div>
+      </div>
+    </dialog>
 
     <!-- The machine settings of the program in the slot, over the page. main.js
          opens it from the Machine button, pauses the program while it is open
