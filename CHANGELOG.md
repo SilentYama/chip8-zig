@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.12.11] - 2026-12-07
+
+### Changed
+
+- **Documents** - the text of the README and of the other documents has been revised.
+
 ## [0.12.10] - 2026-12-07
 
 ### Changed
