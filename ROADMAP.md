@@ -10,8 +10,8 @@ Status: `[ ]` to do · `[~]` in progress · `[x]` done (then swept to the archiv
 
 ## To do  (top = next)
 
-- [ ] WEB - **SUPER-CHIP and XO-CHIP in the page** - the console, cartridges and settings of the mockups.
-  - [ ] Platform label, SAVE light, sound toggle on the grill, palette under the screen.
+- [~] WEB - **SUPER-CHIP and XO-CHIP in the page** - the console, cartridges and settings of the mockups.
+  - [x] Platform label, SAVE light, sound toggle on the grill, palette under the screen.
   - [ ] Cartridge shelves by platform, with SUPER-CHIP and XO-CHIP programs from the archive.
   - [ ] MACHINE dialog over the page, with platform detection for programs from disk.
 - [ ] REPO - **Wording past CHIP-8** - once XO-CHIP runs, check the texts that still speak of CHIP-8 alone; the name chip8-zig stays, and the README says the project began as a CHIP-8 emulator.

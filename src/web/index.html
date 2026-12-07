@@ -37,15 +37,29 @@
         <div class="console-main">
           <div class="bezel">
             <div class="bezel-label">
-              <span class="power" id="power">Power</span>
-              <span id="resolution">64×32 mono</span>
+              <span class="lights">
+                <span class="light" id="power">Power</span>
+                <!-- Lights up for a moment when the program saves its flags. -->
+                <span class="light" id="save">Save</span>
+              </span>
+              <!-- The platform, the resolution and the colours of the program running. -->
+              <span id="screen-label">CHIP-8 · 64×32 mono</span>
             </div>
             <!-- The screen takes the keyboard focus when a program starts, so
                  keys reach the program instead of scrolling the page. -->
             <div class="screen" id="screen-area" tabindex="0" role="application" aria-label="CHIP-8 screen: while it has focus, the keyboard plays the program">
               <canvas id="screen" width="128" height="64" aria-hidden="true"></canvas>
             </div>
-            <p class="bezel-label bezel-caption">CHIP-8 interpreter written in Zig</p>
+            <div class="bezel-label bezel-caption" id="bezel-caption">
+              <!-- Shown for XO-CHIP programs, the ones that draw in four colours. -->
+              <span class="palette" id="palette" hidden>
+                Palette
+                <span class="swatches" role="img" aria-label="The screen's four colours: background, first plane, second plane, both planes">
+                  <span></span><span></span><span></span><span></span>
+                </span>
+              </span>
+              <span>CHIP-8 interpreter written in Zig</span>
+            </div>
           </div>
 
           <div class="keypad-area">
@@ -72,11 +86,15 @@
             <button type="button" class="pixel-button" id="run" disabled>Pause</button>
             <button type="button" class="pixel-button" id="reset" disabled>Reset</button>
           </div>
-          <div class="grill" aria-hidden="true">
-            <span></span><span></span><span></span><span></span><span></span><span></span>
-            <span></span><span></span><span></span><span></span><span></span><span></span>
-            <span></span><span></span><span></span><span></span><span></span><span></span>
-          </div>
+          <!-- The speaker grill is the sound switch; it lights up while the buzzer sounds. -->
+          <button type="button" class="sound" id="sound" aria-label="Sound" aria-pressed="true">
+            <span id="sound-state">Sound on</span>
+            <span class="grill" id="grill" aria-hidden="true">
+              <span></span><span></span><span></span><span></span><span></span><span></span>
+              <span></span><span></span><span></span><span></span><span></span><span></span>
+              <span></span><span></span><span></span><span></span><span></span><span></span>
+            </span>
+          </button>
         </div>
       </section>
 

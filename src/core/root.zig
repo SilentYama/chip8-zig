@@ -9,6 +9,7 @@ pub const Machine = @import("Machine.zig");
 pub const Display = @import("Display.zig");
 pub const Quirks = @import("quirks.zig").Quirks;
 pub const Instruction = @import("instruction.zig").Instruction;
+pub const Platform = @import("instruction.zig").Platform;
 pub const font = @import("font.zig");
 
 test {

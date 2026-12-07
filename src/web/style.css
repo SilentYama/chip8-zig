@@ -202,8 +202,10 @@ h1 {
   background: var(--ink);
 }
 
+/* On a narrow screen the label above the screen goes under the lights, whole. */
 .bezel-label {
   display: flex;
+  flex-wrap: wrap;
   gap: 12px;
   justify-content: space-between;
   margin: 0;
@@ -213,14 +215,31 @@ h1 {
   text-transform: uppercase;
 }
 
+/* The tagline sits in the middle, or on the right with the palette beside it. */
 .bezel-caption {
+  align-items: center;
   justify-content: center;
 }
 
-/* The power light, a square pixel: dim with nothing running, lit in the
-   screen's amber while a program runs. Drawn in CSS because the pixel font
-   has no round dot. */
-.power::before {
+.bezel-caption:has(.palette:not([hidden])) {
+  justify-content: space-between;
+}
+
+.lights {
+  display: flex;
+  gap: 20px;
+}
+
+.light,
+#screen-label {
+  white-space: nowrap;
+}
+
+/* The power and save lights, square pixels: dim when off, lit in the
+   screen's amber. Power is on while a program runs, Save for a moment after
+   the program saves its flags. Drawn in CSS because the pixel font has no
+   round dot. */
+.light::before {
   content: "";
   display: inline-block;
   width: 7px;
@@ -229,8 +248,47 @@ h1 {
   background: var(--light-off);
 }
 
-.power[data-on]::before {
+.light[data-on]::before {
   background: var(--pixel);
+}
+
+.palette {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+/* The display above would show it even when hidden. */
+.palette[hidden] {
+  display: none;
+}
+
+.swatches {
+  display: flex;
+  gap: 6px;
+}
+
+/* The screen's colours, by the planes a pixel is lit on. */
+.swatches span {
+  width: 10px;
+  height: 10px;
+  box-shadow: 0 0 0 2px var(--light-off);
+}
+
+.swatches span:nth-child(1) {
+  background: var(--screen);
+}
+
+.swatches span:nth-child(2) {
+  background: var(--pixel);
+}
+
+.swatches span:nth-child(3) {
+  background: var(--plane-2);
+}
+
+.swatches span:nth-child(4) {
+  background: var(--plane-both);
 }
 
 .screen {
@@ -426,6 +484,28 @@ h1 {
   cursor: default;
 }
 
+/* The speaker grill, which is also the sound switch, with its state above it. */
+.sound {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+  padding: 4px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-family: var(--pixel-font);
+  font-size: 9px;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+/* As wide as "Sound off", so switching never moves the buttons beside it. */
+#sound-state {
+  min-width: 9ch;
+  text-align: center;
+}
+
 .grill {
   display: grid;
   grid-template-columns: repeat(6, 8px);
@@ -436,6 +516,11 @@ h1 {
   width: 8px;
   height: 8px;
   background: var(--ink);
+}
+
+/* While the buzzer can be heard, the grill lights up in the screen's amber. */
+.grill[data-sounding] span {
+  background: var(--pixel);
 }
 
 .status {

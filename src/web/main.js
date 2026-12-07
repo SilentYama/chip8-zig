@@ -1,8 +1,9 @@
 // Browser frontend of chip8-zig, the page side: loads chip8.wasm, runs the
 // machine at 60 frames per second, showing the attract screen until a program
-// is picked, draws its screen on the canvas, passes in keys from the keyboard
-// and the on-screen keypad, sounds the buzzer, and switches between the light
-// and dark themes.
+// is picked, draws its screen on the canvas, shows the program's platform and
+// colours on the bezel, passes in keys from the keyboard and the on-screen
+// keypad, sounds the buzzer unless the grill turns it off, and switches
+// between the light and dark themes.
 
 /** One 60 Hz frame, the rate of the CHIP-8 timers. */
 const FRAME_MS = 1000 / 60;
@@ -12,6 +13,8 @@ const MAX_LAG_MS = 250;
 const DEFAULT_SPEED = 11;
 const MIN_SPEED = 1;
 const MAX_SPEED = 1000;
+/** How long the Save light stays on after the program saves its flags. */
+const SAVE_LIGHT_MS = 1000;
 
 /**
  * The keypad, row by row in the COSMAC VIP's layout, with the keyboard key at
@@ -83,8 +86,24 @@ function archiveQuirks(options = {}) {
 const OCTO_QUIRKS = archiveQuirks();
 
 /**
+ * The platforms, oldest first, numbered as `chip8.platform()` returns them
+ * (see src/web/main.zig): each adds instructions to the one before. A
+ * cartridge names its own by `key`; the bezel shows the newer of that and the
+ * newest whose instructions the program has run, so a file from disk shows
+ * its platform as soon as it uses it.
+ */
+const PLATFORMS = [
+  { key: "chip8", name: "CHIP-8" },
+  { key: "superchip", name: "SUPER-CHIP" },
+  { key: "xochip", name: "XO-CHIP" },
+];
+/** The index in PLATFORMS of XO-CHIP, the platform with four colours. */
+const XO_CHIP = 2;
+
+/**
  * The cartridges on the page: CC0 games from the CHIP-8 Archive, copied into
- * cartridges/ (see the README there). `speed` is the instructions per frame
+ * cartridges/ (see the README there). `platform` is the archive's, a key of
+ * PLATFORMS, and CHIP-8 when left out. `speed` is the instructions per frame
  * the archive recommends for each; `keys` names the keyboard keys the game
  * reads, as found in the ROM itself, with W A S D for keypad 5 7 8 9 and E
  * for 6, the layout these Octo games are made for. `archive` holds the quirk
@@ -106,6 +125,7 @@ const CARTRIDGES = [
     file: "snake.ch8",
     title: "Snake",
     authors: "TimoTriisa",
+    platform: "superchip",
     speed: 15,
     keys: "W A S D start and steer. There are no walls: the snake comes back on the other side.",
     archive: {},
@@ -150,7 +170,12 @@ const resetButton = document.getElementById("reset");
 const speedOutput = document.getElementById("speed");
 const slotElement = document.getElementById("slot");
 const powerElement = document.getElementById("power");
-const resolutionElement = document.getElementById("resolution");
+const saveElement = document.getElementById("save");
+const screenLabelElement = document.getElementById("screen-label");
+const paletteElement = document.getElementById("palette");
+const soundButton = document.getElementById("sound");
+const soundStateElement = document.getElementById("sound-state");
+const grillElement = document.getElementById("grill");
 const statusElement = document.getElementById("status");
 const themeButton = document.getElementById("theme-toggle");
 const cartridgeGrid = document.getElementById("cartridge-grid");
@@ -178,6 +203,8 @@ let attracting = false;
 let audio = null;
 /** Whether the audio graph could not be made: the browser has no Web Audio, and programs run silent. */
 let audioUnavailable = false;
+/** Whether the buzzer may be heard, as the grill switches it; kept in the browser like the theme. */
+let soundOn = true;
 
 const context = canvas.getContext("2d");
 const image = context.createImageData(canvas.width, canvas.height);
@@ -194,6 +221,7 @@ let palette = [
 
 buildKeypad();
 wireTheme();
+wireSound();
 showSpeed();
 start();
 
@@ -336,6 +364,34 @@ function showTheme() {
   palette = ["--screen", "--pixel", "--plane-2", "--plane-both"].map((name) => hexToRgb(style.getPropertyValue(name)));
 }
 
+/**
+ * The speaker grill switches the sound on and off. Off silences the buzzer
+ * and leaves the program running; the choice is kept in the browser, like
+ * the theme.
+ */
+function wireSound() {
+  try {
+    soundOn = localStorage.getItem("sound") !== "off";
+  } catch {}
+  soundButton.addEventListener("click", () => {
+    soundOn = !soundOn;
+    try {
+      localStorage.setItem("sound", soundOn ? "on" : "off");
+    } catch {
+      // Storage can be off; the choice then lasts until the page closes.
+    }
+    showSound();
+    // A click is an interaction, the moment browsers let a page start or resume its audio.
+    startAudio();
+  });
+  showSound();
+}
+
+function showSound() {
+  soundButton.setAttribute("aria-pressed", String(soundOn));
+  soundStateElement.textContent = soundOn ? "Sound on" : "Sound off";
+}
+
 /** "#rrggbb" to [r, g, b]. */
 function hexToRgb(hex) {
   const value = Number.parseInt(hex.trim().slice(1), 16);
@@ -415,7 +471,7 @@ function loadProgram(name, bytes, cartridge = null) {
   for (const [key, button] of keyButtons) chip8.setKey(key, button.hasAttribute("data-held"));
 
   attracting = false;
-  program = { name, bytes, cartridge, flagsKey: flagsKey(bytes) };
+  program = { name, bytes, cartridge, flagsKey: flagsKey(bytes), platform: declaredPlatform(cartridge) };
   restoreFlags();
   slotElement.textContent = name;
   CARTRIDGES.forEach((entry, index) => {
@@ -459,13 +515,24 @@ function restoreFlags() {
   }
 }
 
-/** Saves the flags if the program changed them with FX75 since the last check. */
+/** Saves the flags if the program changed them with FX75 since the last check, and shows it on the Save light. */
 function saveFlagsIfChanged() {
   if (!chip8.takeFlagsSaved()) return;
+  flashSaveLight();
   const hex = Array.from(flagsView(), (byte) => byte.toString(16).padStart(2, "0")).join("");
   try {
     localStorage.setItem(program.flagsKey, hex);
   } catch {}
+}
+
+/** The timer that turns the Save light off again. */
+let saveLightTimer = 0;
+
+/** Lights the Save light, which goes off SAVE_LIGHT_MS after the latest save. */
+function flashSaveLight() {
+  saveElement.toggleAttribute("data-on", true);
+  clearTimeout(saveLightTimer);
+  saveLightTimer = setTimeout(() => saveElement.toggleAttribute("data-on", false), SAVE_LIGHT_MS);
 }
 
 /** Gives the screen the keyboard focus, so keys go to the program and not to the last button used. */
@@ -566,18 +633,32 @@ function draw() {
     data[i * 4 + 3] = 255;
   }
   context.putImageData(image, 0, 0);
-  showResolution();
+  showScreenLabel();
 }
 
-/** The resolution the bezel's label shows, so it changes only when the machine switches mode. */
-let shownHires = false;
+/** The text the bezel's label shows, so the bezel changes only when the label does. */
+let shownLabel = "";
 
-/** Keeps the bezel's label on the screen's resolution, which a program can switch with 00FE and 00FF. */
-function showResolution() {
-  const hires = chip8.isHires();
-  if (hires === shownHires) return;
-  shownHires = hires;
-  resolutionElement.textContent = hires ? "128×64 mono" : "64×32 mono";
+/**
+ * Keeps the bezel on the program's platform, resolution and colours: the
+ * label above the screen, and the palette under it for XO-CHIP, the platform
+ * that draws in four colours. The program can switch the resolution with
+ * 00FE and 00FF, and moves to a newer platform the first time it runs one of
+ * its instructions.
+ */
+function showScreenLabel() {
+  const platform = Math.max(program?.platform ?? 0, chip8.platform());
+  const xo = platform === XO_CHIP;
+  const label = `${PLATFORMS[platform].name} · ${chip8.isHires() ? "128×64" : "64×32"} ${xo ? "· 4 colours" : "mono"}`;
+  if (label === shownLabel) return;
+  shownLabel = label;
+  screenLabelElement.textContent = label;
+  paletteElement.hidden = !xo;
+}
+
+/** The index in PLATFORMS of the platform a cartridge names: CHIP-8 for one that names none, and for a file from disk. */
+function declaredPlatform(cartridge) {
+  return Math.max(0, PLATFORMS.findIndex((entry) => entry.key === cartridge?.platform));
 }
 
 /**
@@ -636,12 +717,25 @@ function createAudio() {
   return { context, toneGain, patternGain, patternSource: null, patternKey: null };
 }
 
-/** Sounds the buzzer this frame, or not: as the plain tone, or as the program's audio pattern once it has loaded one. */
+/** Whether the grill is lit, so it changes only when the sound starts or stops. */
+let grillLit = false;
+
+/**
+ * Sounds the buzzer this frame, or not: as the plain tone, or as the
+ * program's audio pattern once it has loaded one. `on` is whether the program
+ * sounds it; it is heard only with the sound switched on and audio running,
+ * and the grill lights up while it is.
+ */
 function setSound(on) {
+  const audible = on && soundOn && audio !== null;
+  if (audible !== grillLit) {
+    grillLit = audible;
+    grillElement.toggleAttribute("data-sounding", audible);
+  }
   if (!audio) return;
-  const pattern = on && chip8.hasPattern();
+  const pattern = audible && chip8.hasPattern();
   if (pattern) playPattern();
-  setLevel(audio.toneGain, on && !pattern ? TONE_LEVEL : 0);
+  setLevel(audio.toneGain, audible && !pattern ? TONE_LEVEL : 0);
   setLevel(audio.patternGain, pattern ? PATTERN_LEVEL : 0);
 }
 

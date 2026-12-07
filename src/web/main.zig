@@ -18,6 +18,13 @@ var machine: Machine = .init(0, .cosmac_vip);
 /// Where JavaScript writes a ROM's bytes before calling `load`.
 var rom_buffer: [Machine.max_rom_size]u8 = undefined;
 
+/// The newest platform among the instructions the program has run, which the
+/// page shows as the program's own. Watching what runs, rather than scanning
+/// the ROM, keeps data that looks like an instruction out of it: of the
+/// CHIP-8 Archive's programs, all but one show their platform this way
+/// within ten seconds, most in the first.
+var platform_seen: chip8.Platform = .chip8;
+
 /// What `runFrame` returns: 0 while the machine runs, otherwise why it
 /// stopped. The values match the messages in the page's JavaScript.
 const Status = enum(u32) {
@@ -47,6 +54,7 @@ export fn romBufferSize() u32 {
 export fn load(length: u32, seed: u32, quirks: u32) bool {
     if (length > rom_buffer.len) return false;
     machine = .init(seed, .fromBits(@truncate(quirks)));
+    platform_seen = .chip8;
     // Cannot fail: `length` fits in the program area, checked above.
     machine.loadRom(rom_buffer[0..length]) catch unreachable;
     return true;
@@ -56,6 +64,7 @@ export fn load(length: u32, seed: u32, quirks: u32) bool {
 /// page's own program, until `load` starts one of the user's.
 export fn loadAttract() void {
     machine = .init(0, attract.quirks);
+    platform_seen = .chip8;
     // Cannot fail: the program is a little over a kilobyte.
     machine.loadRom(attract.rom) catch unreachable;
 }
@@ -69,6 +78,8 @@ export fn attractSpeed() u32 {
 /// frame. Stops early at a failing instruction, which stays at `pc`.
 export fn runFrame(instructions: u32) Status {
     for (0..instructions) |_| {
+        // Read before the step moves `pc` past it; it counts once it has run.
+        const instruction = machine.fetch();
         machine.step() catch |err| return switch (err) {
             error.InvalidOpcode => .invalid_opcode,
             error.MachineCodeCall => .machine_code_call,
@@ -76,9 +87,17 @@ export fn runFrame(instructions: u32) Status {
             error.StackUnderflow => .stack_underflow,
             error.Exited => .exited,
         };
+        platform_seen = platform_seen.newer(instruction.platform());
     }
     machine.tickTimers();
     return .running;
+}
+
+/// The newest platform among the instructions the program has run: 0 for
+/// CHIP-8, 1 for SUPER-CHIP, 2 for XO-CHIP. `PLATFORMS` in main.js lists them
+/// in this order, so change them together.
+export fn platform() u32 {
+    return @backingInt(platform_seen);
 }
 
 /// Records that keypad key `key` (0x0-0xF) was pressed or released. Keys

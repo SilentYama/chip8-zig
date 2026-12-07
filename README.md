@@ -73,7 +73,8 @@ Until one is picked, the console runs its attract screen, a hires CHIP-8 program
 The archive has many more games, which load from disk too: the ones made for CHIP-8 and SUPER-CHIP run here, and those for XO-CHIP too, in four colours of the page's own.
 Each cartridge runs with the quirks its archive entry declares, and a program loaded from disk with Octo's.
 Programs play with the same keys as the terminal, or with the keypad on the page.
-The buzzer is a real tone there, lasting as long as the program asks, and an XO-CHIP program plays its own sound patterns at their pitch.
+The buzzer is a real tone there, lasting as long as the program asks, and an XO-CHIP program plays its own sound patterns at their pitch; the speaker grill switches the sound off and on.
+Above the screen the console names the program's platform, CHIP-8, SUPER-CHIP or XO-CHIP, as soon as the program runs its instructions, with its resolution; an XO-CHIP program shows its four colours under the screen, and the Save light comes on when a program saves its high score.
 High scores kept in the flag registers stay in the browser's storage, one entry per program.
 The page has a light and a dark theme, following the system setting until the theme button picks one.
 

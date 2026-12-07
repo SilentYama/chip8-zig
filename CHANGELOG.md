@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-07
+
+### Added
+
+- **Platform on the bezel** - the page names the program's platform, CHIP-8, SUPER-CHIP or XO-CHIP, beside its resolution, as soon as the program runs its instructions.
+- **Palette** - an XO-CHIP program shows its four colours under the screen.
+- **Save light** - lights up for a moment when a program saves its high score.
+- **Sound switch** - the speaker grill turns the sound off and on, lights up while the buzzer sounds, and the page remembers the choice.
+
 ## [0.9.5] - 2026-12-07
 
 ### Fixed
