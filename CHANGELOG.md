@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-07
+
+### Changed
+
+- **Terminal screen** - with room for 130x36 cells the terminal draws the screen twice as large, and at the old size in a smaller terminal.
+
 ## [0.6.4] - 2026-12-07
 
 ### Changed

@@ -29,8 +29,14 @@ pub const program_start = 0x200;
 /// The largest ROM that fits between `program_start` and the end of memory.
 pub const max_rom_size = memory_size - program_start;
 
-pub const display_width = 64;
-pub const display_height = 32;
+/// The screen in hires pixels, SUPER-CHIP's 128x64: the size of `display`.
+/// CHIP-8's 64x32 lores picture fills it too, each of its pixels a 2x2 block.
+pub const hires_width = 128;
+pub const hires_height = 64;
+
+/// The lores picture, CHIP-8's own resolution.
+pub const lores_width = 64;
+pub const lores_height = 32;
 
 /// How many nested subroutine calls fit. The COSMAC VIP had room for 12 return
 /// addresses; 16 is what most modern references and test ROMs assume.
@@ -80,9 +86,11 @@ sp: u8,
 delay_timer: u8,
 /// Counts down at 60 Hz while above zero; the buzzer sounds until it hits zero.
 sound_timer: u8,
-/// The screen, row by row from the top left corner, one bool per pixel
-/// (true when lit).
-display: [display_width * display_height]bool,
+/// The screen in hires pixels, row by row from the top left corner, one bool
+/// per pixel (true when lit). Each pixel of the 64x32 lores picture is a 2x2
+/// block here, as on the HP 48's screen, so the one buffer will also serve
+/// SUPER-CHIP's hires mode and its scrolling by half a lores pixel.
+display: [hires_width * hires_height]bool,
 /// The hexadecimal keypad, indexed by key 0x0-0xF (true while held down).
 keys: [16]bool,
 /// The key that FX0A has seen pressed and now waits to see released, or
@@ -165,9 +173,25 @@ pub fn isBeeping(self: *const Machine) bool {
     return self.sound_timer > 0;
 }
 
-/// Whether the pixel at column `x`, row `y` is lit.
+/// Whether the hires pixel at column `x`, row `y` is lit.
 pub fn pixel(self: *const Machine, x: usize, y: usize) bool {
-    return self.display[y * display_width + x];
+    return self.display[y * hires_width + x];
+}
+
+/// Whether the screen can be shown at 64x32 with nothing lost: every 2x2
+/// block of hires pixels is all lit or all dark, as lores drawing leaves it.
+/// A frontend short of room, or a text dump of the screen, can then show the
+/// lores picture, in which pixel (x, y) is `pixel(2 * x, 2 * y)`.
+pub fn fitsLores(self: *const Machine) bool {
+    for (0..lores_height) |y| {
+        for (0..lores_width) |x| {
+            const lit = self.pixel(2 * x, 2 * y);
+            if (self.pixel(2 * x + 1, 2 * y) != lit) return false;
+            if (self.pixel(2 * x, 2 * y + 1) != lit) return false;
+            if (self.pixel(2 * x + 1, 2 * y + 1) != lit) return false;
+        }
+    }
+    return true;
 }
 
 /// Records that keypad key `key` was pressed or released.
@@ -426,9 +450,10 @@ fn draw(self: *Machine, instruction: Instruction) void {
     }
 
     // Read both coordinates before VF changes, because X or Y may be F itself.
-    // The starting position wraps around the screen: x = 70 means column 6.
-    const left = self.v[instruction.x] % display_width;
-    const top = self.v[instruction.y] % display_height;
+    // They are lores pixels, and the starting position wraps around the
+    // screen: x = 70 means column 6.
+    const left = self.v[instruction.x] % lores_width;
+    const top = self.v[instruction.y] % lores_height;
 
     var erased = false;
     for (0..instruction.n) |row| {
@@ -437,30 +462,44 @@ fn draw(self: *Machine, instruction: Instruction) void {
         // most 15 rows tall and 8 pixels wide, so one subtraction brings any
         // row or column back on screen.
         var y = top + row;
-        if (y >= display_height) {
+        if (y >= lores_height) {
             if (!self.quirks.wrap_sprites) break;
-            y -= display_height;
+            y -= lores_height;
         }
 
         const sprite_row = self.byteAtI(row).*;
 
         for (0..8) |column| {
             var x = left + column;
-            if (x >= display_width) {
+            if (x >= lores_width) {
                 if (!self.quirks.wrap_sprites) break;
-                x -= display_width;
+                x -= lores_width;
             }
 
             // Bit 7 is column 0, bit 6 column 1, and so on.
             const bit = @as(u8, 0x80) >> @intCast(column);
             if (sprite_row & bit == 0) continue;
 
-            const index = y * display_width + x;
-            if (self.display[index]) erased = true;
-            self.display[index] = !self.display[index];
+            if (self.flipLoresPixel(x, y)) erased = true;
         }
     }
     self.v[0xF] = @intFromBool(erased);
+}
+
+/// Flips the lores pixel at column `x`, row `y`, the 2x2 block of hires
+/// pixels it covers, and returns whether it was lit. Each hires pixel of the
+/// block flips on its own and the block counts as lit if any of them was,
+/// which is what the HP 48 did once a half-pixel scroll had split a block.
+fn flipLoresPixel(self: *Machine, x: usize, y: usize) bool {
+    var was_lit = false;
+    for (0..2) |dy| {
+        for (0..2) |dx| {
+            const index = (2 * y + dy) * hires_width + 2 * x + dx;
+            if (self.display[index]) was_lit = true;
+            self.display[index] = !self.display[index];
+        }
+    }
+    return was_lit;
 }
 
 const testing = std.testing;
@@ -542,6 +581,17 @@ fn testRun(program: []const u8, steps: usize) !Machine {
     return runWith(test_quirks, program, steps);
 }
 
+/// Whether the lores pixel at column `x`, row `y` is lit, read from the top
+/// left hires pixel of its block.
+fn loresPixel(machine: *const Machine, x: usize, y: usize) bool {
+    return machine.pixel(2 * x, 2 * y);
+}
+
+/// How many lores pixels are lit, for a screen that fits lores.
+fn litLoresPixels(machine: *const Machine) usize {
+    return std.mem.countScalar(bool, &machine.display, true) / 4;
+}
+
 test "00E0 clears the screen" {
     var machine: Machine = .init(0, .cosmac_vip);
     try machine.loadRom(&.{ 0x00, 0xE0 });
@@ -591,12 +641,33 @@ const sprite_test_program = [_]u8{
 
 test "DXYN draws a sprite at (VX, VY) and clears VF when nothing is erased" {
     const machine = try testRun(&sprite_test_program, 5);
-    try testing.expect(machine.pixel(3, 2));
-    try testing.expect(!machine.pixel(4, 2));
-    try testing.expect(machine.pixel(5, 2));
-    try testing.expect(machine.pixel(4, 3));
-    try testing.expectEqual(@as(usize, 3), std.mem.countScalar(bool, &machine.display, true));
+    try testing.expect(loresPixel(&machine, 3, 2));
+    try testing.expect(!loresPixel(&machine, 4, 2));
+    try testing.expect(loresPixel(&machine, 5, 2));
+    try testing.expect(loresPixel(&machine, 4, 3));
+    try testing.expect(machine.fitsLores());
+    try testing.expectEqual(@as(usize, 3), litLoresPixels(&machine));
     try testing.expectEqual(@as(u8, 0), machine.v[0xF]);
+}
+
+test "a lores pixel is a 2x2 block of hires pixels" {
+    const machine = try testRun(&.{
+        0xA2, 0x06, // 0x200: I = 0x206, the sprite below
+        0x60, 0x01, // 0x202: V0 = 1
+        0xD0, 0x01, // 0x204: draw 1 row at (1, 1)
+        0x80, // 0x206: one pixel, in column 0
+    }, 3);
+    for (2..4) |y| {
+        for (2..4) |x| try testing.expect(machine.pixel(x, y));
+    }
+    try testing.expectEqual(@as(usize, 4), std.mem.countScalar(bool, &machine.display, true));
+}
+
+test "fitsLores is false once a 2x2 block is split" {
+    var machine: Machine = .init(0, .cosmac_vip);
+    try testing.expect(machine.fitsLores());
+    machine.display[0] = true;
+    try testing.expect(!machine.fitsLores());
 }
 
 test "DXYN erases a sprite drawn twice and sets VF" {
@@ -615,8 +686,8 @@ test "DXYN wraps the starting position but clips the sprite at the edges" {
     }, 4);
     // Only the 4 pixels of row 31 that fit before the right edge are lit:
     // nothing comes back on the left side or on the top row.
-    for (60..display_width) |x| try testing.expect(machine.pixel(x, 31));
-    try testing.expectEqual(@as(usize, 4), std.mem.countScalar(bool, &machine.display, true));
+    for (60..lores_width) |x| try testing.expect(loresPixel(&machine, x, 31));
+    try testing.expectEqual(@as(usize, 4), litLoresPixels(&machine));
 }
 
 test "2NNN calls a subroutine and 00EE returns to the instruction after the call" {
@@ -954,12 +1025,12 @@ test "wrap_sprites decides whether a sprite past the corner comes back" {
         0xC0, 0xC0, // the sprite: two rows of two pixels
     };
     const clipped = try runWith(.cosmac_vip, &program, 4);
-    try testing.expectEqual(@as(usize, 2), std.mem.countScalar(bool, &clipped.display, true));
+    try testing.expectEqual(@as(usize, 2), litLoresPixels(&clipped));
     const wrapped = try runWith(.octo, &program, 4);
-    try testing.expectEqual(@as(usize, 4), std.mem.countScalar(bool, &wrapped.display, true));
+    try testing.expectEqual(@as(usize, 4), litLoresPixels(&wrapped));
     // The second row comes back at the top, in the same columns.
-    try testing.expect(wrapped.pixel(62, 0));
-    try testing.expect(wrapped.pixel(63, 0));
+    try testing.expect(loresPixel(&wrapped, 62, 0));
+    try testing.expect(loresPixel(&wrapped, 63, 0));
 }
 
 test "display_wait holds a second draw until the next frame" {

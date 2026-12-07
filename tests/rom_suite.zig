@@ -4,7 +4,9 @@
 //! The ROMs are third-party files kept out of git, in `roms/test-suite/`; a
 //! test whose ROM is missing is skipped. A reference is plain text, one line
 //! per screen row with `#` for a lit pixel and `.` for an unlit one, so a
-//! change to it reads as a diff.
+//! change to it reads as a diff. It holds the 64x32 lores picture when the
+//! screen fits it, as everything CHIP-8 draws does, and all 128x64 hires
+//! pixels otherwise.
 //!
 //! `zig build test -Dupdate-screens` writes the screens the ROMs end on into
 //! the references instead of comparing them; check the result before
@@ -96,30 +98,42 @@ fn check(case: Case) !void {
         };
         machine.tickTimers();
     }
-    const actual = screenText(&machine);
+    var text_buffer: [max_screen_text_len]u8 = undefined;
+    const actual = screenText(&machine, &text_buffer);
 
     const screen_path = try std.fmt.bufPrint(&path_buffer, screen_dir ++ "{s}.txt", .{case.screen orelse case.name});
     if (options.update_screens) {
-        try cwd.writeFile(io, .{ .sub_path = screen_path, .data = &actual });
+        try cwd.writeFile(io, .{ .sub_path = screen_path, .data = actual });
         return;
     }
-    const expected = try cwd.readFileAlloc(io, screen_path, gpa, .limited(screen_text_len + 1));
+    const expected = try cwd.readFileAlloc(io, screen_path, gpa, .limited(max_screen_text_len + 1));
     defer gpa.free(expected);
-    try std.testing.expectEqualStrings(expected, &actual);
+    try std.testing.expectEqualStrings(expected, actual);
 }
 
-/// Length of a screen as text: 64 characters and a newline for each row.
-const screen_text_len = (Machine.display_width + 1) * Machine.display_height;
+/// Length of the largest screen as text, the hires one: a character for each
+/// pixel and a newline for each row.
+const max_screen_text_len = (Machine.hires_width + 1) * Machine.hires_height;
 
-/// The screen as text, in the format of the references.
-fn screenText(machine: *const Machine) [screen_text_len]u8 {
-    var text: [screen_text_len]u8 = undefined;
-    for (0..Machine.display_height) |y| {
-        const line = text[y * (Machine.display_width + 1) ..][0 .. Machine.display_width + 1];
-        for (line[0..Machine.display_width], 0..) |*char, x| {
-            char.* = if (machine.pixel(x, y)) '#' else '.';
+/// The screen as text, in the format of the references, written into
+/// `buffer`: the lores picture if the screen fits it, every hires pixel
+/// otherwise. Returns the part of `buffer` it filled.
+fn screenText(machine: *const Machine, buffer: *[max_screen_text_len]u8) []const u8 {
+    const lores = machine.fitsLores();
+    const width: usize = if (lores) Machine.lores_width else Machine.hires_width;
+    const height: usize = if (lores) Machine.lores_height else Machine.hires_height;
+    // Hires pixels per side of a pixel written: a lores pixel covers a 2x2
+    // block, and is read from its top left hires pixel.
+    const scale: usize = if (lores) 2 else 1;
+
+    var len: usize = 0;
+    for (0..height) |y| {
+        for (0..width) |x| {
+            buffer[len] = if (machine.pixel(x * scale, y * scale)) '#' else '.';
+            len += 1;
         }
-        line[Machine.display_width] = '\n';
+        buffer[len] = '\n';
+        len += 1;
     }
-    return text;
+    return buffer[0..len];
 }

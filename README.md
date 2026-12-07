@@ -29,7 +29,7 @@ zig build web                      # builds the browser page into zig-out/web
 
 ## Playing in the terminal
 
-`chip8 path/to/rom.ch8` plays the ROM in the terminal you run it from: it needs 66x20 cells and true colour.
+`chip8 path/to/rom.ch8` plays the ROM in the terminal you run it from: it needs 66x20 cells and true colour, and with 130x36 cells or more it draws the screen twice as large.
 `-` and `+` change the speed in instructions per frame, and `Esc` quits.
 
 The 16 keys of the CHIP-8 keypad sit on the left block of the keyboard, in the same grid:

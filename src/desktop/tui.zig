@@ -4,8 +4,9 @@
 //!
 //! A terminal cell is about twice as tall as it is wide, so each cell shows
 //! two pixels stacked: the upper half block "▀", coloured with the top pixel
-//! as its foreground and the bottom pixel as its background. The 64x32 CHIP-8
-//! screen fits in 64x16 cells.
+//! as its foreground and the bottom pixel as its background. The 128x64
+//! screen takes 128x32 cells; a terminal too small for that still shows the
+//! 64x32 lores picture, in 64x16 cells, when the screen fits it.
 
 const std = @import("std");
 const Io = std.Io;
@@ -41,14 +42,57 @@ const max_speed = 1000;
 const lit_color: vaxis.Color = .{ .rgb = .{ 0xE8, 0xE8, 0xE8 } };
 const unlit_color: vaxis.Color = .{ .rgb = .{ 0x18, 0x18, 0x18 } };
 
-/// Terminal rows taken by the CHIP-8 screen, at two pixels per cell.
-const screen_rows = Machine.display_height / 2;
 /// Lines of status text under the screen.
 const status_rows = 2;
-/// The cells the whole layout needs: the screen inside a one-cell border,
-/// then the status lines.
-const layout_width = Machine.display_width + 2;
-const layout_height = screen_rows + 2 + status_rows;
+
+/// How large the screen is drawn. `large` draws every hires pixel, in 128x32
+/// cells; `small` draws the 64x32 lores picture, in 64x16 cells, for a
+/// terminal too small for `large`. A lores program in a large terminal is
+/// drawn `large`, its pixels doubled, so the size says nothing of the mode.
+const Size = enum {
+    large,
+    small,
+
+    /// Terminal columns the screen takes, one pixel each.
+    fn columns(size: Size) u16 {
+        return switch (size) {
+            .large => Machine.hires_width,
+            .small => Machine.lores_width,
+        };
+    }
+
+    /// Terminal rows the screen takes, two pixels each.
+    fn rows(size: Size) u16 {
+        return switch (size) {
+            .large => Machine.hires_height / 2,
+            .small => Machine.lores_height / 2,
+        };
+    }
+
+    /// Hires pixels per side of a pixel drawn: in `small` a pixel is a lores
+    /// one, which covers a 2x2 block and is read from its top left pixel.
+    fn scale(size: Size) usize {
+        return switch (size) {
+            .large => 1,
+            .small => 2,
+        };
+    }
+
+    /// The cells the whole layout needs: the screen inside a one-cell
+    /// border, then the status lines.
+    fn layoutWidth(size: Size) u16 {
+        return size.columns() + 2;
+    }
+
+    fn layoutHeight(size: Size) u16 {
+        return size.rows() + 2 + status_rows;
+    }
+
+    /// Whether the whole layout fits in `win`.
+    fn fits(size: Size, win: vaxis.Window) bool {
+        return win.width >= size.layoutWidth() and win.height >= size.layoutHeight();
+    }
+};
 
 /// Runs `machine`, already loaded with a ROM, until the user quits.
 /// `rom_name` is shown in the status line.
@@ -166,31 +210,40 @@ const Ui = struct {
     }
 
     /// Draws the screen and the status lines, centred in `win`, the window
-    /// of the whole terminal.
+    /// of the whole terminal: `large` if there is room, otherwise `small` if
+    /// the screen fits lores.
     fn draw(self: *Ui, win: vaxis.Window) void {
         win.clear();
 
-        if (win.width < layout_width or win.height < layout_height) {
-            const text = self.format("Enlarge the terminal to at least {d}x{d} cells.", .{ layout_width, layout_height });
+        const fits_lores = self.machine.fitsLores();
+        const size: Size = if (Size.large.fits(win))
+            .large
+        else if (fits_lores and Size.small.fits(win))
+            .small
+        else {
+            // Ask for the room the smallest picture that shows everything needs.
+            const needed: Size = if (fits_lores) .small else .large;
+            const text = self.format("Enlarge the terminal to at least {d}x{d} cells.", .{ needed.layoutWidth(), needed.layoutHeight() });
             _ = win.printSegment(.{ .text = text }, .{ .wrap = .word });
             return;
-        }
+        };
 
+        const layout_width = size.layoutWidth();
         const left = (win.width - layout_width) / 2;
-        const top = (win.height - layout_height) / 2;
+        const top = (win.height - size.layoutHeight()) / 2;
         // With a border, `child` draws it and returns the area inside it.
         const screen = win.child(.{
             .x_off = left,
             .y_off = top,
             .width = layout_width,
-            .height = screen_rows + 2,
+            .height = size.rows() + 2,
             .border = .{ .where = .all },
         });
-        drawScreen(screen, self.machine);
+        drawScreen(screen, self.machine, size);
 
         const status = win.child(.{
             .x_off = left,
-            .y_off = top + screen_rows + 2,
+            .y_off = top + size.rows() + 2,
             .width = layout_width,
             .height = status_rows,
         });
@@ -228,15 +281,16 @@ fn keypadKey(key: vaxis.Key) ?u4 {
     return Keypad.keyAt(key.base_layout_codepoint orelse key.codepoint);
 }
 
-/// Draws the CHIP-8 screen into `win`, two pixels per cell.
-fn drawScreen(win: vaxis.Window, machine: *const Machine) void {
-    for (0..screen_rows) |row| {
-        for (0..Machine.display_width) |column| {
+/// Draws the CHIP-8 screen into `win` at `size`, two pixels per cell.
+fn drawScreen(win: vaxis.Window, machine: *const Machine, size: Size) void {
+    const scale = size.scale();
+    for (0..size.rows()) |row| {
+        for (0..size.columns()) |column| {
             win.writeCell(@intCast(column), @intCast(row), .{
                 .char = .{ .grapheme = "▀", .width = 1 },
                 .style = .{
-                    .fg = pixelColor(machine.pixel(column, 2 * row)),
-                    .bg = pixelColor(machine.pixel(column, 2 * row + 1)),
+                    .fg = pixelColor(machine.pixel(column * scale, 2 * row * scale)),
+                    .bg = pixelColor(machine.pixel(column * scale, (2 * row + 1) * scale)),
                 },
             });
         }

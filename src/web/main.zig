@@ -72,7 +72,8 @@ export fn setKey(key: u32, pressed: bool) void {
 }
 
 /// Address of the screen: `screenWidth() * screenHeight()` bytes, row by row
-/// from the top left corner, 1 for a lit pixel and 0 for an unlit one.
+/// from the top left corner, 1 for a lit pixel and 0 for an unlit one. It
+/// holds hires pixels, so a lores picture shows each of its pixels as 2x2.
 export fn screen() [*]const u8 {
     // A bool is one byte holding 0 or 1, so the display reads as bytes.
     comptime {
@@ -81,12 +82,14 @@ export fn screen() [*]const u8 {
     return @ptrCast(&machine.display);
 }
 
+/// Width of the screen in hires pixels, 128; the canvas in index.html is as wide.
 export fn screenWidth() u32 {
-    return Machine.display_width;
+    return Machine.hires_width;
 }
 
+/// Height of the screen in hires pixels, 64; the canvas in index.html is as tall.
 export fn screenHeight() u32 {
-    return Machine.display_height;
+    return Machine.hires_height;
 }
 
 /// Whether the buzzer should be sounding right now.

@@ -10,13 +10,26 @@ Status: `[ ]` to do · `[~]` in progress · `[x]` done (then swept to the archiv
 
 ## To do  (top = next)
 
+- [~] CORE - **SUPER-CHIP** - 128x64 screen, scrolling, big sprites and saved flags, in its modern and legacy flavours.
+  - [x] 128x64 screen in the core, lores drawn as 2x2 blocks; the terminal and the page draw it, the terminal at 64x32 for lores in a small window.
+  - [ ] SUPER-CHIP instructions (hires and lores, scrolling, exit, 16x16 sprites, big font) with modern and legacy quirk profiles; the quirk settings outgrow one byte.
+  - [ ] Flags (FX75, FX85), kept by the frontends: browser storage in the page, a file in the user's data folder for the terminal.
+  - [ ] Quirks and scrolling test ROMs on SUPER-CHIP in `zig build test`.
+- [ ] CORE - **XO-CHIP** - 64 KB of memory, two planes in four colours and pattern audio.
+  - [ ] Long load (F000 NNNN) and the skips over it, register ranges (5XY2, 5XY3), 16 flags.
+  - [ ] Plane select (FN01) and four-colour drawing, scrolling per plane.
+  - [ ] Pattern audio (F002, FX3A): sampled tone in the page, the bell in the terminal.
+  - [ ] Quirks and scrolling test ROMs on XO-CHIP in `zig build test`.
+- [ ] WEB - **SUPER-CHIP and XO-CHIP in the page** - the console, cartridges and settings of the mockups.
+  - [ ] Platform label, SAVE light, sound toggle on the grill, palette under the screen.
+  - [ ] Cartridge shelves by platform, with SUPER-CHIP and XO-CHIP programs from the archive.
+  - [ ] MACHINE dialog over the page, with platform detection for programs from disk.
 - [ ] REPO - **Publication** - the repository goes public once the browser demo works locally.
   - [ ] Public GitHub repository, after a check of the history for anything not meant to be public.
   - [ ] CI: GitHub Actions running `zig build test` with the test ROMs on every push.
   - [ ] Browser demo deployed to GitHub Pages.
 - [ ] TOOLS - **Debugger panels** - registers, stack, memory and disassembly next to the screen in the terminal UI, with pause and single step.
 - [ ] REPO - **README and repo page** - GIF at the top, link to the live demo, GitHub topics.
-- [ ] CORE - **SUPER-CHIP and XO-CHIP** - the 128x64 mode, scrolling and the XO-CHIP extensions, checked by the quirks test ROM on those two platforms.
 
 ## Done  (archive - one line per shipped milestone, newest first; detail in `CHANGELOG.md` + git)
 

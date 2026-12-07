@@ -38,19 +38,27 @@ pub fn run(io: Io, machine: *Machine) !void {
 }
 
 /// Writes the screen as text, `#` for a lit pixel, inside a frame that shows
-/// where the 64x32 area ends.
+/// where the screen ends: the 64x32 lores picture if the screen fits it,
+/// every 128x64 hires pixel otherwise.
 fn printScreen(machine: *const Machine, writer: *Io.Writer) Io.Writer.Error!void {
+    const lores = machine.fitsLores();
+    const width: usize = if (lores) Machine.lores_width else Machine.hires_width;
+    const height: usize = if (lores) Machine.lores_height else Machine.hires_height;
+    // Hires pixels per side of a pixel printed: a lores pixel covers a 2x2
+    // block, and is read from its top left hires pixel.
+    const scale: usize = if (lores) 2 else 1;
+
     try writer.writeByte('+');
-    try writer.splatByteAll('-', Machine.display_width);
+    try writer.splatByteAll('-', width);
     try writer.writeAll("+\n");
-    for (0..Machine.display_height) |y| {
+    for (0..height) |y| {
         try writer.writeByte('|');
-        for (0..Machine.display_width) |x| {
-            try writer.writeByte(if (machine.pixel(x, y)) '#' else ' ');
+        for (0..width) |x| {
+            try writer.writeByte(if (machine.pixel(x * scale, y * scale)) '#' else ' ');
         }
         try writer.writeAll("|\n");
     }
     try writer.writeByte('+');
-    try writer.splatByteAll('-', Machine.display_width);
+    try writer.splatByteAll('-', width);
     try writer.writeAll("+\n");
 }
