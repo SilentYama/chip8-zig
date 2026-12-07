@@ -18,6 +18,7 @@ const FlagStore = @import("FlagStore.zig");
 const Keypad = @import("Keypad.zig");
 const shared = @import("shared.zig");
 
+const Display = chip8.Display;
 const Machine = chip8.Machine;
 
 /// The events the UI reacts to; libvaxis delivers only the kinds named here.
@@ -40,7 +41,7 @@ const max_lag: Io.Duration = .fromMilliseconds(250);
 const min_speed = 1;
 const max_speed = 1000;
 
-/// The screen's colours, by a pixel's `Machine.color`: dark for the
+/// The screen's colours, by a pixel's `Display.color`: dark for the
 /// background and light for the first plane, all CHIP-8 and SUPER-CHIP use,
 /// then XO-CHIP's second plane in orange and both planes in amber.
 const palette = [4]vaxis.Color{
@@ -64,16 +65,16 @@ const Size = enum {
     /// Terminal columns the screen takes, one pixel each.
     fn columns(size: Size) u16 {
         return switch (size) {
-            .large => Machine.hires_width,
-            .small => Machine.lores_width,
+            .large => Display.hires_width,
+            .small => Display.lores_width,
         };
     }
 
     /// Terminal rows the screen takes, two pixels each.
     fn rows(size: Size) u16 {
         return switch (size) {
-            .large => Machine.hires_height / 2,
-            .small => Machine.lores_height / 2,
+            .large => Display.hires_height / 2,
+            .small => Display.lores_height / 2,
         };
     }
 
@@ -228,7 +229,7 @@ const Ui = struct {
     fn draw(self: *Ui, win: vaxis.Window) void {
         win.clear();
 
-        const fits_lores = self.machine.fitsLores();
+        const fits_lores = self.machine.display.fitsLores();
         const size: Size = if (Size.large.fits(win))
             .large
         else if (fits_lores and Size.small.fits(win))
@@ -252,7 +253,7 @@ const Ui = struct {
             .height = size.rows() + 2,
             .border = .{ .where = .all },
         });
-        drawScreen(screen, self.machine, size);
+        drawScreen(screen, &self.machine.display, size);
 
         const status = win.child(.{
             .x_off = left,
@@ -295,15 +296,15 @@ fn keypadKey(key: vaxis.Key) ?u4 {
 }
 
 /// Draws the CHIP-8 screen into `win` at `size`, two pixels per cell.
-fn drawScreen(win: vaxis.Window, machine: *const Machine, size: Size) void {
+fn drawScreen(win: vaxis.Window, display: *const Display, size: Size) void {
     const scale = size.scale();
     for (0..size.rows()) |row| {
         for (0..size.columns()) |column| {
             win.writeCell(@intCast(column), @intCast(row), .{
                 .char = .{ .grapheme = "▀", .width = 1 },
                 .style = .{
-                    .fg = palette[machine.color(column * scale, 2 * row * scale)],
-                    .bg = palette[machine.color(column * scale, (2 * row + 1) * scale)],
+                    .fg = palette[display.color(column * scale, 2 * row * scale)],
+                    .bg = palette[display.color(column * scale, (2 * row + 1) * scale)],
                 },
             });
         }

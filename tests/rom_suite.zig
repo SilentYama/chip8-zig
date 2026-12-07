@@ -20,6 +20,7 @@ const std = @import("std");
 const chip8 = @import("chip8");
 const options = @import("options");
 
+const Display = chip8.Display;
 const Machine = chip8.Machine;
 
 /// Instructions per 60 Hz frame for the CHIP-8 cases, about the COSMAC VIP's
@@ -134,7 +135,7 @@ fn check(case: Case) !void {
         machine.tickTimers();
     }
     var text_buffer: [max_screen_text_len]u8 = undefined;
-    const actual = screenText(&machine, &text_buffer);
+    const actual = screenText(&machine.display, &text_buffer);
 
     const screen_path = try std.fmt.bufPrint(&path_buffer, screen_dir ++ "{s}.txt", .{case.screen orelse case.name});
     if (options.update_screens) {
@@ -148,15 +149,15 @@ fn check(case: Case) !void {
 
 /// Length of the largest screen as text, the hires one: a character for each
 /// pixel and a newline for each row.
-const max_screen_text_len = (Machine.hires_width + 1) * Machine.hires_height;
+const max_screen_text_len = (Display.hires_width + 1) * Display.hires_height;
 
 /// The screen as text, in the format of the references, written into
 /// `buffer`: the lores picture if the screen fits it, every hires pixel
 /// otherwise. Returns the part of `buffer` it filled.
-fn screenText(machine: *const Machine, buffer: *[max_screen_text_len]u8) []const u8 {
-    const lores = machine.fitsLores();
-    const width: usize = if (lores) Machine.lores_width else Machine.hires_width;
-    const height: usize = if (lores) Machine.lores_height else Machine.hires_height;
+fn screenText(display: *const Display, buffer: *[max_screen_text_len]u8) []const u8 {
+    const lores = display.fitsLores();
+    const width: usize = if (lores) Display.lores_width else Display.hires_width;
+    const height: usize = if (lores) Display.lores_height else Display.hires_height;
     // Hires pixels per side of a pixel written: a lores pixel covers a 2x2
     // block, and is read from its top left hires pixel.
     const scale: usize = if (lores) 2 else 1;
@@ -164,7 +165,7 @@ fn screenText(machine: *const Machine, buffer: *[max_screen_text_len]u8) []const
     var len: usize = 0;
     for (0..height) |y| {
         for (0..width) |x| {
-            buffer[len] = ".#+@"[machine.color(x * scale, y * scale)];
+            buffer[len] = ".#+@"[display.color(x * scale, y * scale)];
             len += 1;
         }
         buffer[len] = '\n';

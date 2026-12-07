@@ -9,6 +9,7 @@
 const chip8 = @import("chip8");
 const attract = @import("attract.zig");
 
+const Display = chip8.Display;
 const Machine = chip8.Machine;
 
 /// The machine the page shows. `load` replaces it with a fresh one.
@@ -97,17 +98,17 @@ export fn plane(index: u32) [*]const u8 {
     comptime {
         if (@sizeOf(bool) != 1) @compileError("the plane export needs one byte per pixel");
     }
-    return @ptrCast(&machine.planes[index & 1]);
+    return @ptrCast(&machine.display.planes[index & 1]);
 }
 
 /// Width of the screen in hires pixels, 128; the canvas in index.html is as wide.
 export fn screenWidth() u32 {
-    return Machine.hires_width;
+    return Display.hires_width;
 }
 
 /// Height of the screen in hires pixels, 64; the canvas in index.html is as tall.
 export fn screenHeight() u32 {
-    return Machine.hires_height;
+    return Display.hires_height;
 }
 
 /// Address of the flag registers, `flagCount()` bytes, which FX75 writes and
@@ -131,7 +132,7 @@ export fn takeFlagsSaved() bool {
 
 /// Whether the screen is in SUPER-CHIP's 128x64 hires mode.
 export fn isHires() bool {
-    return machine.hires;
+    return machine.display.hires;
 }
 
 /// Whether the program has loaded an audio pattern with F002 (XO-CHIP).

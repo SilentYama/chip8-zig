@@ -8,6 +8,7 @@ const Io = std.Io;
 const chip8 = @import("chip8");
 const shared = @import("shared.zig");
 
+const Display = chip8.Display;
 const Machine = chip8.Machine;
 
 /// How many instructions to run before printing the screen. Test ROMs end in
@@ -42,9 +43,10 @@ pub fn run(io: Io, machine: *Machine) !void {
 /// every 128x64 hires pixel otherwise. XO-CHIP's other two colours are `+`, a
 /// pixel on the second plane alone, and `@`, one on both.
 fn printScreen(machine: *const Machine, writer: *Io.Writer) Io.Writer.Error!void {
-    const lores = machine.fitsLores();
-    const width: usize = if (lores) Machine.lores_width else Machine.hires_width;
-    const height: usize = if (lores) Machine.lores_height else Machine.hires_height;
+    const display = &machine.display;
+    const lores = display.fitsLores();
+    const width: usize = if (lores) Display.lores_width else Display.hires_width;
+    const height: usize = if (lores) Display.lores_height else Display.hires_height;
     // Hires pixels per side of a pixel printed: a lores pixel covers a 2x2
     // block, and is read from its top left hires pixel.
     const scale: usize = if (lores) 2 else 1;
@@ -55,7 +57,7 @@ fn printScreen(machine: *const Machine, writer: *Io.Writer) Io.Writer.Error!void
     for (0..height) |y| {
         try writer.writeByte('|');
         for (0..width) |x| {
-            try writer.writeByte(" #+@"[machine.color(x * scale, y * scale)]);
+            try writer.writeByte(" #+@"[display.color(x * scale, y * scale)]);
         }
         try writer.writeAll("|\n");
     }

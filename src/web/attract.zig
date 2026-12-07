@@ -13,8 +13,8 @@
 const std = @import("std");
 const chip8 = @import("chip8");
 
-const width = chip8.Machine.hires_width;
-const height = chip8.Machine.hires_height;
+const width = chip8.Display.hires_width;
+const height = chip8.Display.hires_height;
 
 /// A whole screen, one bool per hires pixel (true when lit).
 const Screen = [height][width]bool;
@@ -358,8 +358,8 @@ fn runFrames(machine: *chip8.Machine, frames: usize) !void {
 /// Checks that the first plane shows `expected` and the second, which the
 /// program never draws on, is empty.
 fn expectScreen(machine: *const chip8.Machine, expected: Screen) !void {
-    try testing.expectEqualSlices(bool, @as(*const [width * height]bool, @ptrCast(&expected)), &machine.planes[0]);
-    try testing.expect(std.mem.allEqual(bool, &machine.planes[1], false));
+    try testing.expectEqualSlices(bool, @as(*const [width * height]bool, @ptrCast(&expected)), &machine.display.planes[0]);
+    try testing.expect(std.mem.allEqual(bool, &machine.display.planes[1], false));
 }
 
 test "the program draws the title over rays, then blinks the message in and out" {
@@ -368,7 +368,7 @@ test "the program draws the title over rays, then blinks the message in and out"
 
     // The picture takes about two frames, then the message shows.
     try runFrames(&machine, 5);
-    try testing.expect(machine.hires);
+    try testing.expect(machine.display.hires);
     try expectScreen(&machine, with_message);
 
     // Half a second later it is gone, and the rays under it are whole.
