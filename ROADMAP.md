@@ -10,13 +10,6 @@ Status: `[ ]` to do · `[~]` in progress · `[x]` done (then swept to the archiv
 
 ## To do  (top = next)
 
-- [~] TERMINAL - **Cartridges in the terminal** - `chip8` with no ROM shows the attract screen, then the eighteen cartridges on a page per platform, each started with its speed and archive quirks, so the terminal needs no ROM or option to play.
-  - [x] One cartridge list, in `src/cartridges/`, for the page and the terminal.
-  - [x] Cartridge picker in the terminal UI, back to it with Esc.
-  - [x] Monochrome drawing under `NO_COLOR`: lit pixels as block characters and tiles with an outline, since without colours the screen shows nothing.
-  - [x] Hires in a terminal smaller than 130x36, scaled down to lores, so the hires games play in a default-sized window.
-  - [x] Attract screen in the terminal before the picker.
-  - [ ] Files from disk run with Octo's quirks, as in the page.
 - [ ] REPO - **Wording past CHIP-8** - once XO-CHIP runs, check the texts that still speak of CHIP-8 alone; the name chip8-zig stays, and the README says the project began as a CHIP-8 emulator.
 - [ ] REPO - **Publication** - the repository goes public once the browser demo works locally.
   - [ ] Public GitHub repository, after a check of the history for anything not meant to be public.
@@ -27,6 +20,7 @@ Status: `[ ]` to do · `[~]` in progress · `[x]` done (then swept to the archiv
 
 ## Done  (archive - one line per shipped milestone, newest first; detail in `CHANGELOG.md` + git)
 
+- [x] **Cartridges in the terminal** - `chip8` with no ROM opens on the attract screen and offers the page's eighteen cartridges, from one list for both frontends, on a page per platform, also with `NO_COLOR` and in a default-sized window; files run with Octo's quirks, as in the page. *(v0.12.5)*
 - [x] **Phone and tablet layout** - the keypad beside the screen on an upright tablet; on a phone the console alone with a full-screen menu for the cartridges, Machine and the theme, and held sideways the screen beside the keypad. *(v0.11.4)*
 - [x] **SUPER-CHIP and XO-CHIP in the page** - the bezel names the platform the program runs, with Save light, sound switch and palette; cartridge shelves by platform with ten more archive games; the Machine panel for each program's quirks and colours. *(v0.10.2)*
 - [x] **XO-CHIP** - 64 KB of memory with long loads and register ranges, two bit planes in four colours, sound patterns played by the page, checked by the quirks and scrolling test ROMs. *(v0.9.4)*

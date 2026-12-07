@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.12.5] - 2026-12-07
+
+### Changed
+
+- **Default quirks in the terminal** - a ROM from disk now runs with Octo's quirks, as in the browser page, which most programs of the last decade expect; classic programs need `--quirks vip`, the default until now.
+
 ## [0.12.4] - 2026-12-07
 
 ### Added

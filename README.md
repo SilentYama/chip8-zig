@@ -36,7 +36,7 @@ The browser page's JavaScript and CSS are checked with [Biome](https://biomejs.d
 
 `chip8` on its own shows the attract screen of the browser page, then on any key offers the page's eighteen games, as cartridges on a page per platform; a terminal too small for the attract screen goes straight to the cartridges. The arrows choose one, moving on to the next page past the edge of one, Tab turns to the next platform, and Enter plays the game with the speed and quirks of its CHIP-8 Archive entry and, on XO-CHIP, in its colours.
 `Esc` comes back to the cartridges, and `Esc` there quits.
-`chip8 path/to/rom.ch8` plays a ROM of your own instead, until `Esc` quits.
+`chip8 path/to/rom.ch8` plays a ROM of your own instead, with Octo's quirks unless `--quirks` names others (see Quirks below), until `Esc` quits.
 Either way it runs in the terminal you start it from, which needs 66x20 cells and true colour; with 130x36 cells it draws every screen twice as large and every pixel of SUPER-CHIP's hires mode, which a smaller terminal shows at half size, each 2x2 block of pixels as one, with a note on the frame.
 With `NO_COLOR` set it draws in the terminal's own colours instead: lit pixels as blocks, whatever their colour, and the cartridges as outlines.
 `-` and `+` change the speed in instructions per frame.
@@ -65,8 +65,8 @@ A SUPER-CHIP game that keeps its high score in the flag registers (FX75, FX85) f
 CHIP-8 interpreters differ in a few details, the quirks, and a program runs as intended only with the ones it was written for: whether OR, AND and XOR reset VF, whether sprites wrap around the screen edges, and so on.
 `--quirks` picks a profile:
 
-- `vip` (the default) - the original COSMAC VIP interpreter, for classic programs; it draws at most one sprite per frame, as the VIP did.
-- `octo` - the defaults of Octo, which most programs of the last decade expect, the CHIP-8 Archive's games among them.
+- `octo` (the default) - the defaults of Octo, which most programs of the last decade expect, the CHIP-8 Archive's games among them, as the browser page runs a file from disk.
+- `vip` - the original COSMAC VIP interpreter, for classic programs; it draws at most one sprite per frame, as the VIP did.
 - `schip` - SUPER-CHIP as modern interpreters run it, which almost every SUPER-CHIP program expects.
 - `schip-legacy` - SUPER-CHIP 1.1 as it ran on HP 48 calculators: in lores it waits for the display like the VIP and scrolls by half a pixel, among a few smaller differences.
 

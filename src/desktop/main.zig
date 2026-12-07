@@ -28,10 +28,10 @@ pub fn main(init: std.process.Init) !void {
     const args = try init.minimal.args.toSlice(arena);
     var rom_path: ?[]const u8 = null;
     var run_headless = false;
-    // The original interpreter's behaviour unless told otherwise: what most
-    // classic programs, and the ones found without a note on their target,
-    // were written for.
-    var quirks: chip8.Quirks = .cosmac_vip;
+    // Octo's behaviour unless told otherwise, as in the browser page: most
+    // programs of the last decade, the CHIP-8 Archive's among them, were
+    // written in Octo and expect it. `--quirks vip` runs the classic ones.
+    var quirks: chip8.Quirks = .octo;
     var quirks_named = false;
     var index: usize = 1;
     while (index < args.len) : (index += 1) {
@@ -91,14 +91,14 @@ fn profileNamed(name: []const u8) ?chip8.Quirks {
 
 fn exitWithUsage(program: []const u8) noreturn {
     std.debug.print(
-        \\usage: {0s} [--headless] [--quirks vip|octo|schip|schip-legacy] <rom.ch8>
+        \\usage: {0s} [--headless] [--quirks octo|vip|schip|schip-legacy] <rom.ch8>
         \\       {0s}
         \\  without a ROM, the terminal UI offers the cartridges, games from the
         \\  CHIP-8 Archive
-        \\  --quirks  the interpreter the ROM was written for: the COSMAC VIP (the
-        \\            default), Octo, which most programs of the last decade
-        \\            expect, SUPER-CHIP as modern interpreters run it, or
-        \\            SUPER-CHIP 1.1 as it ran on the HP 48
+        \\  --quirks  the interpreter the ROM was written for: Octo (the default),
+        \\            which most programs of the last decade expect, the COSMAC
+        \\            VIP, for classic programs, SUPER-CHIP as modern
+        \\            interpreters run it, or SUPER-CHIP 1.1 as it ran on the HP 48
         \\
     , .{program});
     std.process.exit(2);
