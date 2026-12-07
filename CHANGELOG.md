@@ -6,6 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.6.3] - 2026-12-07
+
+### Added
+
+- **License files with the terminal program** - `zig build` installs the license and the third-party notices in `zig-out/share/doc/chip8/`, next to the program.
+
+### Changed
+
+- **Links on the page** - the license links and the CHIP-8 Archive link open in a new tab, so a running program is not lost.
+
+### Fixed
+
+- **Third-party notices in the browser** - the copyright sign of the Unicode license no longer shows as "Â©" when the page is served without a charset, as Python's `http.server` does.
+- **Footer links** - the license links in the page's footer match the sentence beside them instead of the header's pixel lettering.
+- **README** - 0NNN is listed again as the one instruction not supported, and `--quirks schip` is described as SUPER-CHIP's behaviour for CHIP-8 programs, without SUPER-CHIP's own instructions.
+- **Test screen licenses** - the reference screens in `tests/screens/` state that they keep the licenses of the test ROMs they reproduce, GPL-3.0 and MIT for Corax+, instead of falling under the project's MIT license.
+
 ## [0.6.2] - 2026-12-07
 
 ### Added

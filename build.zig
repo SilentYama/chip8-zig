@@ -1,6 +1,7 @@
 //! Build script.
 //!
-//! `zig build` compiles the desktop frontend into `zig-out/bin`,
+//! `zig build` compiles the desktop frontend into `zig-out/bin`, with its
+//! license and third-party notices in `zig-out/share/doc/chip8`,
 //! `zig build run -- <rom>` builds and runs it on a ROM,
 //! `zig build test` runs the unit tests and the test ROM suite.
 
@@ -43,6 +44,12 @@ pub fn build(b: *std.Build) void {
     // Copy the executable into the install prefix (`zig-out/` by default) as
     // part of the default step, the one a plain `zig build` runs.
     b.installArtifact(exe);
+    // The program has the Zig standard library, libvaxis and uucode compiled
+    // in, whose licenses ask for their notices to go with every copy, so the
+    // install puts this project's license and the third-party notices beside
+    // it, in the folder where a Unix install keeps a program's documentation.
+    b.installFile("LICENSE", "share/doc/chip8/LICENSE");
+    b.installFile("THIRD-PARTY-NOTICES.md", "share/doc/chip8/THIRD-PARTY-NOTICES.md");
 
     // `zig build run -- <rom>`: install first, so the program runs from
     // `zig-out/bin` rather than from the cache, then forward everything after
@@ -85,7 +92,14 @@ pub fn build(b: *std.Build) void {
     // fonts, so its license and the third-party notices go with it, as plain
     // text a browser shows rather than downloads.
     web_step.dependOn(&b.addInstallFile(b.path("LICENSE"), "web/LICENSE.txt").step);
-    web_step.dependOn(&b.addInstallFile(b.path("THIRD-PARTY-NOTICES.md"), "web/THIRD-PARTY-NOTICES.txt").step);
+    // The notices are not plain ASCII (the Unicode license has a copyright
+    // sign), and a server that sends text/plain without a charset, such as
+    // Python's http.server, leaves the browser to guess the encoding, which
+    // garbles them. A UTF-8 byte order mark in front settles it in every
+    // browser. `@embedFile` makes the build script recompile whenever the
+    // notices change, so this copy never goes stale.
+    const notices = b.addWriteFiles().add("THIRD-PARTY-NOTICES.txt", "\u{FEFF}" ++ @embedFile("THIRD-PARTY-NOTICES.md"));
+    web_step.dependOn(&b.addInstallFile(notices, "web/THIRD-PARTY-NOTICES.txt").step);
 
     // `zig build test`: compile the `test` blocks of each module into a test
     // executable and run it. The desktop frontend has tests only for its

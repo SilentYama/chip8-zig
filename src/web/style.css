@@ -120,13 +120,14 @@ h1 {
   color: var(--shell);
 }
 
-nav {
+/* Scoped to the masthead: the footer's links are a nav too, but read as text. */
+.masthead nav {
   display: flex;
   flex-wrap: wrap;
   gap: 20px;
 }
 
-nav a,
+.masthead nav a,
 .nav-button {
   padding: 14px 6px;
   border: 0;
@@ -138,6 +139,8 @@ nav a,
   cursor: pointer;
 }
 
+/* `.masthead nav a` outranks the plain `a:hover`, so its hover is restated. */
+.masthead nav a:hover,
 .nav-button:hover {
   color: var(--link-hover);
 }

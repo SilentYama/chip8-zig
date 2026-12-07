@@ -1,8 +1,8 @@
 # Third-party notices
 
 chip8-zig is MIT-licensed (see `LICENSE`).
-It includes work from the projects below: some is compiled into the terminal program, some into the browser page's WebAssembly module, and some ships as files with the page.
-Their license notices go with every copy of the program or the page.
+It includes work from the projects below: some is compiled into the terminal program, some into the browser page's WebAssembly module, some ships as files with the page, and some is test data in `tests/`.
+`zig build` installs this file and `LICENSE` with the terminal program, in `share/doc/chip8/`, and `zig build web` copies them next to the page, so their license notices go with every copy of either.
 
 ## Zig standard library
 
@@ -164,3 +164,5 @@ CC0 asks for no notice; the cartridges' README credits each game's authors all t
 
 The test ROMs that `zig build test` runs come from https://github.com/Timendus/chip8-test-suite, under the GNU General Public License v3.0, and are not part of this repository: they are fetched separately into the git-ignored `roms/test-suite/`.
 `tests/screens/` holds the screens those ROMs draw on this emulator, the references the tests compare against.
+The screens reproduce the suite's own graphics, so they keep the ROMs' licenses instead of MIT: the GPL-3.0, whose text is in `tests/screens/GPL-3.0.txt`, and for the Corax+ screen the MIT license of corax89's original test.
+`tests/screens/README.md` gives each screen's source and license.

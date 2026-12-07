@@ -6,11 +6,11 @@ There is no window: the CHIP-8 screen is drawn in the terminal itself with half-
 The same core also builds to WebAssembly, for a browser page.
 
 - Terminal UI - a full-screen terminal program built on [libvaxis](https://github.com/rockorager/libvaxis), with adjustable speed and a headless mode for scripts.
-- Complete CHIP-8 - all the original instructions, with quirk profiles for the COSMAC VIP, Octo and SUPER-CHIP, so each program runs the way it was written to.
+- Classic CHIP-8 - every original instruction except 0NNN, which called the COSMAC VIP's own machine code, with quirk profiles for the COSMAC VIP, Octo and SUPER-CHIP, so a CHIP-8 program behaves as it did on the interpreter it was written for.
 - Tested - [Timendus' CHIP-8 test suite](https://github.com/Timendus/chip8-test-suite) runs in `zig build test`, every final screen compared with a reference.
 - Browser demo - the core in WebAssembly, in a pixel-art page with a light and a dark theme and nine free games.
 
-SUPER-CHIP and XO-CHIP programs do not run yet; `ROADMAP.md` has what comes next.
+Programs that use the instructions SUPER-CHIP and XO-CHIP added, such as the 128x64 mode or scrolling, do not run yet; `ROADMAP.md` has what comes next.
 
 CHIP-8 is a small virtual machine from the 1970s, made so that games could be written once and run on the hobby computers of the time, starting with the COSMAC VIP.
 It has 4 KiB of memory, 16 registers, a 64x32 monochrome screen and a 16-key hexadecimal keypad, which makes it the usual first step into emulation.
@@ -56,7 +56,7 @@ CHIP-8 interpreters differ in a few details, the quirks, and a program runs as i
 
 - `vip` (the default) - the original COSMAC VIP interpreter, for classic programs; it draws at most one sprite per frame, as the VIP did.
 - `octo` - the defaults of Octo, which most programs of the last decade expect, the CHIP-8 Archive's games among them.
-- `schip` - SUPER-CHIP, for programs written for it.
+- `schip` - SUPER-CHIP as it ran on HP 48 calculators, for CHIP-8 programs written for it; the instructions SUPER-CHIP added do not run yet.
 
 ## Playing in the browser
 
@@ -64,7 +64,7 @@ CHIP-8 interpreters differ in a few details, the quirks, and a program runs as i
 Browsers do not run WebAssembly in a page opened as a file, so serve that folder, for example with `py -m http.server -d zig-out/web` (or `python3 -m http.server -d zig-out/web`), and open <http://localhost:8000>.
 
 The page offers nine games as cartridges, CC0 programs from the [CHIP-8 Archive](https://johnearnest.github.io/chip8Archive/) listed in `src/web/cartridges/README.md`, and loads any other program from disk.
-The archive has many more games: the ones made for plain CHIP-8 run here, those for SUPER-CHIP and XO-CHIP do not yet.
+The archive has many more games: the ones made for plain CHIP-8 run here, those that use SUPER-CHIP or XO-CHIP instructions do not yet.
 Each cartridge runs with the quirks its archive entry declares, and a program loaded from disk with Octo's.
 Programs play with the same keys as the terminal, or with the keypad on the page.
 The buzzer is a real tone there, lasting as long as the program asks.
@@ -97,3 +97,4 @@ After a change that should alter a final screen, `zig build test -Dupdate-screen
 
 chip8-zig is released under the MIT license: see `LICENSE`.
 The work of others it includes, from the Zig standard library and libvaxis to the browser page's fonts and games, is listed with its licenses in `THIRD-PARTY-NOTICES.md`.
+The reference screens in `tests/screens/` are not under MIT: they reproduce what Timendus' test ROMs draw, so they keep those ROMs' licenses, the GPL-3.0 for most of them, as `tests/screens/README.md` explains.
