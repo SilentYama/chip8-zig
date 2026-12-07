@@ -50,7 +50,7 @@ pub fn main(init: std.process.Init) !void {
     // The limit is one byte past the largest ROM that fits, so an oversized
     // file stops the read with `StreamTooLong` instead of being loaded whole.
     const rom = Io.Dir.cwd().readFileAlloc(io, path, arena, .limited(Machine.max_rom_size + 1)) catch |err| switch (err) {
-        error.StreamTooLong => std.process.fatal("{s}: too large, a CHIP-8 ROM is at most {d} bytes", .{ path, Machine.max_rom_size }),
+        error.StreamTooLong => std.process.fatal("{s}: too large, a ROM is at most {d} bytes", .{ path, Machine.max_rom_size }),
         else => std.process.fatal("cannot read {s}: {t}", .{ path, err }),
     };
 

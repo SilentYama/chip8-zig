@@ -10,8 +10,8 @@ Status: `[ ]` to do · `[~]` in progress · `[x]` done (then swept to the archiv
 
 ## To do  (top = next)
 
-- [ ] CORE - **XO-CHIP** - 64 KB of memory, two planes in four colours and pattern audio.
-  - [ ] Long load (F000 NNNN) and the skips over it, register ranges (5XY2, 5XY3), 16 flags.
+- [~] CORE - **XO-CHIP** - 64 KB of memory, two planes in four colours and pattern audio.
+  - [x] 64 KB of memory, long load (F000 NNNN) and the skips over it, register ranges (5XY2, 5XY3), 16 flags.
   - [ ] Plane select (FN01) and four-colour drawing, scrolling per plane.
   - [ ] Pattern audio (F002, FX3A): sampled tone in the page, the bell in the terminal.
   - [ ] Quirks and scrolling test ROMs on XO-CHIP in `zig build test`.

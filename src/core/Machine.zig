@@ -1,7 +1,8 @@
 //! The CHIP-8 machine: memory, registers, stack, timers, screen and keypad,
 //! plus the fetch-decode-execute step that drives them. It also runs the
 //! instructions SUPER-CHIP added: the 128x64 hires mode, scrolling, 16x16
-//! sprites, the big font and the flag registers.
+//! sprites, the big font and the flag registers; and of XO-CHIP's, the
+//! 64 KiB memory with its long load (F000 NNNN) and the register ranges.
 //!
 //! This file is itself the `Machine` struct (Zig's file-as-struct convention):
 //! the fields declared below are the machine's fields, and
@@ -14,10 +15,10 @@
 //! save. That is what lets the same code run on the desktop, in a browser and
 //! in deterministic tests.
 //!
-//! The SUPER-CHIP instructions run under every quirk profile. On the COSMAC
-//! VIP their words were calls into machine code, which no CHIP-8 program can
-//! rely on, except DXY0, which drew nothing there and draws SUPER-CHIP's big
-//! sprite here.
+//! The SUPER-CHIP and XO-CHIP instructions run under every quirk profile. On
+//! the COSMAC VIP their words were calls into machine code or no instruction
+//! at all, which no CHIP-8 program can rely on, except DXY0, which drew
+//! nothing there and draws SUPER-CHIP's big sprite here.
 
 const std = @import("std");
 const font = @import("font.zig");
@@ -26,8 +27,11 @@ const Quirks = @import("quirks.zig").Quirks;
 
 const Machine = @This();
 
-/// Total memory: 4 KiB, the full range of a 12-bit address.
-pub const memory_size = 4096;
+/// Total memory: XO-CHIP's 64 KiB, the full range of the 16-bit I. Code
+/// lives in the first 4 KiB, which the 12-bit addresses of jumps and calls
+/// reach and which is all a CHIP-8 or SUPER-CHIP program uses; XO-CHIP reads
+/// and writes the rest as data, through I.
+pub const memory_size = 0x10000;
 
 /// Where programs are loaded and where execution starts. On the original
 /// COSMAC VIP the 512 bytes below held the interpreter itself; emulators
@@ -35,6 +39,7 @@ pub const memory_size = 4096;
 pub const program_start = 0x200;
 
 /// The largest ROM that fits between `program_start` and the end of memory.
+/// Past the first 4 KiB it can only hold data, which XO-CHIP programs do.
 pub const max_rom_size = memory_size - program_start;
 
 /// The screen in hires pixels, SUPER-CHIP's 128x64: the size of `display`.
@@ -89,11 +94,12 @@ memory: [memory_size]u8,
 /// (carry, borrow, sprite collision), so programs should not keep data in it.
 v: [16]u8,
 /// The index register I, which points into memory for sprites, BCD output and
-/// register dumps. It is 16 bits wide even though addresses are 12 bits.
+/// register dumps. Its 16 bits reach all of memory: ANNN sets it within the
+/// first 4 KiB, XO-CHIP's F000 NNNN anywhere.
 i: u16,
 /// Program counter: the address of the next instruction. Being a `u12`, it
-/// wraps at the end of memory instead of running past it, like the real
-/// 12-bit address bus.
+/// stays in the first 4 KiB, where code lives, and wraps at its end instead of
+/// running past it, like the COSMAC VIP's 12-bit addresses.
 pc: u12,
 /// Return addresses pushed by 2NNN (call) and popped by 00EE (return).
 stack: [stack_depth]u12,
@@ -173,11 +179,16 @@ pub fn loadRom(self: *Machine, rom: []const u8) LoadError!void {
 /// The instruction at `pc`, read without moving `pc`. Instructions are two
 /// bytes, high byte first (big-endian).
 pub fn fetch(self: *const Machine) Instruction {
-    const high: u16 = self.memory[self.pc];
-    // `+%` wraps instead of trapping, so an instruction split across the end
-    // of memory reads its second byte from address 0, as the hardware would.
-    const low: u16 = self.memory[self.pc +% 1];
-    return .decode(high << 8 | low);
+    return .decode(self.wordAt(self.pc));
+}
+
+/// The two bytes at `address` as one word, high byte first. `+%` wraps
+/// instead of trapping, so a word split across the end of the first 4 KiB
+/// reads its second byte from address 0, as the hardware would.
+fn wordAt(self: *const Machine, address: u12) u16 {
+    const high: u16 = self.memory[address];
+    const low: u16 = self.memory[address +% 1];
+    return high << 8 | low;
 }
 
 /// Runs one instruction: fetches it, moves `pc` past it, then executes it.
@@ -269,11 +280,14 @@ fn execute(self: *Machine, instruction: Instruction) StepError!void {
         0x3 => self.skipIf(self.v[instruction.x] == instruction.nn()),
         // 4XNN skips the next instruction if VX != NN.
         0x4 => self.skipIf(self.v[instruction.x] != instruction.nn()),
-        // 5XY0 skips the next instruction if VX == VY. The last nibble must
-        // be 0: 5XY1-5XYF are not CHIP-8 instructions.
-        0x5 => {
-            if (instruction.n != 0) return error.InvalidOpcode;
-            self.skipIf(self.v[instruction.x] == self.v[instruction.y]);
+        // 5XY0 skips the next instruction if VX == VY; 5XY2 and 5XY3 save and
+        // load the registers from VX to VY (XO-CHIP). Any other last nibble,
+        // as in 5XY1, is not an instruction.
+        0x5 => switch (instruction.n) {
+            0x0 => self.skipIf(self.v[instruction.x] == self.v[instruction.y]),
+            0x2 => self.registerRange(instruction.x, instruction.y, .save),
+            0x3 => self.registerRange(instruction.x, instruction.y, .load),
+            else => return error.InvalidOpcode,
         },
         // 6XNN sets VX = NN.
         0x6 => self.v[instruction.x] = instruction.nn(),
@@ -412,8 +426,15 @@ fn miscellaneous(self: *Machine, instruction: Instruction) StepError!void {
         0x15 => self.delay_timer = self.v[x],
         // FX18 sets the sound timer to VX: the buzzer sounds for VX/60 seconds.
         0x18 => self.sound_timer = self.v[x],
+        // F000 NNNN loads NNNN, the word after it, into I and moves pc past
+        // that word (XO-CHIP). FX00 with any X but 0 is not an instruction.
+        0x00 => {
+            if (x != 0) return error.InvalidOpcode;
+            self.i = self.wordAt(self.pc);
+            self.pc +%= 2;
+        },
         // FX1E adds VX to I and leaves VF alone. I is 16 bits wide, so the
-        // sum wraps at 16 bits, not at the end of memory.
+        // sum wraps at 16 bits, the end of memory.
         0x1E => self.i +%= self.v[x],
         // FX29 points I at the font glyph for the digit in the low nibble of VX.
         0x29 => self.i = font.glyphAddress(@truncate(self.v[x])),
@@ -471,17 +492,33 @@ fn waitForKey(self: *Machine, x: u4) void {
 }
 
 /// The memory byte `offset` bytes past I. The address wraps at the end of
-/// memory, like `fetch`, since I may hold any 16-bit value.
+/// memory, at 16 bits like I itself.
 fn byteAtI(self: *Machine, offset: usize) *u8 {
-    const address: u12 = @truncate(self.i + offset);
+    const address: u16 = @truncate(self.i + offset);
     return &self.memory[address];
 }
 
-/// Skips the next instruction when `condition` holds, for 3XNN, 4XNN, 5XY0
-/// and 9XY0. Every CHIP-8 instruction is two bytes long, so skipping one
-/// means moving `pc` two bytes further.
+/// Skips the next instruction when `condition` holds, for 3XNN, 4XNN, 5XY0,
+/// 9XY0, EX9E and EXA1. Instructions are two bytes long except XO-CHIP's
+/// F000 NNNN, which takes four, so a skip over it moves `pc` four bytes on.
+/// No CHIP-8 program runs into an F000 word, which is no CHIP-8 instruction.
 fn skipIf(self: *Machine, condition: bool) void {
-    if (condition) self.pc +%= 2;
+    if (!condition) return;
+    self.pc +%= if (self.wordAt(self.pc) == 0xF000) 4 else 2;
+}
+
+/// 5XY2 and 5XY3: copy the registers from VX to VY, in that order, to memory
+/// from I, or from memory back into them (XO-CHIP). X may be above Y, and
+/// the registers then go in descending order. I does not change.
+fn registerRange(self: *Machine, x: u4, y: u4, direction: enum { save, load }) void {
+    const count = @as(usize, if (x <= y) y - x else x - y) + 1;
+    for (0..count) |offset| {
+        const register: u4 = @intCast(if (x <= y) x + offset else x - offset);
+        switch (direction) {
+            .save => self.byteAtI(offset).* = self.v[register],
+            .load => self.v[register] = self.byteAtI(offset).*,
+        }
+    }
 }
 
 /// DXYN: draws the sprite of N rows stored at I, with its top left corner at
@@ -652,15 +689,24 @@ test "loadRom refuses a ROM larger than memory" {
     try testing.expectError(error.RomTooLarge, machine.loadRom(&rom));
 }
 
-test "fetch reads two bytes big-endian and wraps at the end of memory" {
+test "fetch reads two bytes big-endian and wraps at the end of the first 4 KiB" {
     var machine: Machine = .init(0, .cosmac_vip);
     try machine.loadRom(&.{ 0xA2, 0xF0 });
     try testing.expectEqual(@as(u16, 0xA2F0), machine.fetch().raw());
 
-    machine.memory[memory_size - 1] = 0x12;
+    machine.memory[0xFFF] = 0x12;
+    machine.memory[0x1000] = 0x56;
     machine.memory[0] = 0x34;
-    machine.pc = memory_size - 1;
+    machine.pc = 0xFFF;
     try testing.expectEqual(@as(u16, 0x1234), machine.fetch().raw());
+}
+
+test "loadRom takes a ROM that fills all 64 KiB" {
+    var machine: Machine = .init(0, .octo);
+    var rom: [max_rom_size]u8 = @splat(0);
+    rom[rom.len - 1] = 0xAB;
+    try machine.loadRom(&rom);
+    try testing.expectEqual(@as(u8, 0xAB), machine.memory[memory_size - 1]);
 }
 
 test "a failed step leaves pc on the failing instruction" {
@@ -1012,7 +1058,7 @@ test "EXA1 skips the next instruction only if the key in VX is not held" {
 
 test "EXNN and FXNN with an unknown NN are not instructions" {
     var machine: Machine = .init(0, .cosmac_vip);
-    try machine.loadRom(&.{ 0xE0, 0x00, 0xF0, 0x00 });
+    try machine.loadRom(&.{ 0xE0, 0x00, 0xF0, 0xFF });
     try testing.expectError(error.InvalidOpcode, machine.step());
     machine.pc += 2;
     try testing.expectError(error.InvalidOpcode, machine.step());
@@ -1383,6 +1429,75 @@ test "FX85 loads the flags a frontend restored" {
     try machine.step();
     try testing.expectEqualSlices(u8, &machine.flags, &machine.v);
     try testing.expect(!machine.flags_saved);
+}
+
+// The XO-CHIP instructions.
+
+test "F000 NNNN loads a 16-bit address into I and moves pc past it" {
+    const machine = try testRun(&.{
+        0xF0, 0x00, 0xAB, 0xCD, // 0x200: I = 0xABCD
+        0x6A, 0x01, // 0x204: VA = 1, where pc goes next
+    }, 2);
+    try testing.expectEqual(@as(u16, 0xABCD), machine.i);
+    try testing.expectEqual(@as(u8, 1), machine.v[0xA]);
+    try testing.expectEqual(@as(u12, 0x206), machine.pc);
+}
+
+test "FX00 with X other than 0 is not an instruction" {
+    var machine: Machine = .init(0, .octo);
+    try machine.loadRom(&.{ 0xF1, 0x00 });
+    try testing.expectError(error.InvalidOpcode, machine.step());
+}
+
+test "a skip jumps over all four bytes of F000 NNNN" {
+    const machine = try testRun(&.{
+        0x6A, 0x05, // 0x200: VA = 5
+        0x3A, 0x05, // 0x202: skip the next instruction, since VA == 5
+        0xF0, 0x00, 0x12, 0x34, // 0x204: I = 0x1234, skipped
+    }, 2);
+    try testing.expectEqual(@as(u12, 0x208), machine.pc);
+    try testing.expectEqual(@as(u16, 0), machine.i);
+}
+
+test "I reaches all 64 KiB and wraps at its end" {
+    const machine = try testRun(&.{
+        0xF0, 0x00, 0xFF, 0xFF, // 0x200: I = 0xFFFF, the last byte of memory
+        0x60, 0x11, // 0x204: V0 = 0x11
+        0x61, 0x22, // 0x206: V1 = 0x22
+        0xF1, 0x55, // 0x208: store V0-V1 at I
+    }, 4);
+    try testing.expectEqual(@as(u8, 0x11), machine.memory[0xFFFF]);
+    try testing.expectEqual(@as(u8, 0x22), machine.memory[0x0000]);
+}
+
+test "5XY2 saves VX to VY from I in their order, leaving I alone" {
+    const program = [_]u8{
+        0x61, 0x11, // 0x200: V1 = 0x11
+        0x62, 0x22, // 0x202: V2 = 0x22
+        0x63, 0x33, // 0x204: V3 = 0x33
+        0xA3, 0x00, // 0x206: I = 0x300
+        0x51, 0x32, // 0x208: save V1 to V3
+        0xA3, 0x10, // 0x20A: I = 0x310
+        0x53, 0x12, // 0x20C: save V3 down to V1
+    };
+    const machine = try testRun(&program, 7);
+    try testing.expectEqualSlices(u8, &.{ 0x11, 0x22, 0x33 }, machine.memory[0x300..][0..3]);
+    try testing.expectEqualSlices(u8, &.{ 0x33, 0x22, 0x11 }, machine.memory[0x310..][0..3]);
+    try testing.expectEqual(@as(u16, 0x310), machine.i);
+}
+
+test "5XY3 loads VX to VY from I in their order, leaving I alone" {
+    var machine: Machine = .init(0, .octo);
+    try machine.loadRom(&.{
+        0xA3, 0x00, // 0x200: I = 0x300
+        0x5A, 0xC3, // 0x202: load VA to VC
+        0x5F, 0xE3, // 0x204: load VF down to VE
+    });
+    @memcpy(machine.memory[0x300..][0..3], &[_]u8{ 7, 8, 9 });
+    for (0..3) |_| try machine.step();
+    try testing.expectEqualSlices(u8, &.{ 7, 8, 9 }, machine.v[0xA..0xD]);
+    try testing.expectEqualSlices(u8, &.{ 8, 7 }, machine.v[0xE..0x10]);
+    try testing.expectEqual(@as(u16, 0x300), machine.i);
 }
 
 test "FX30 points I at the big glyph for the low nibble of VX" {

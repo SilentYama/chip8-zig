@@ -396,7 +396,7 @@ function wireControls() {
 function loadProgram(name, bytes, cartridge = null) {
   const capacity = chip8.romBufferSize();
   if (bytes.length > capacity) {
-    setStatus(`${name} is ${bytes.length} bytes, more than the ${capacity} bytes a CHIP-8 program can have.`);
+    setStatus(`${name} is ${bytes.length} bytes, more than the ${capacity} bytes a program can have.`);
     return;
   }
   new Uint8Array(chip8.memory.buffer, chip8.romBuffer(), capacity).set(bytes);

@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-07
+
+### Added
+
+- **XO-CHIP memory and loads** - programs have 64 KB of memory, reach all of it with F000 NNNN, and save or load a range of registers with 5XY2 and 5XY3.
+
+### Changed
+
+- **Program size** - the terminal and the page take ROMs of up to 65,024 bytes, the room XO-CHIP programs have.
+
 ## [0.8.0] - 2026-12-07
 
 ### Added
