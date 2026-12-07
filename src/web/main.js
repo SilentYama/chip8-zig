@@ -176,6 +176,8 @@ let stopped = false;
 let attracting = false;
 /** The buzzer's audio graph, made on the first key press or click (see `startAudio`). */
 let audio = null;
+/** Whether the audio graph could not be made: the browser has no Web Audio, and programs run silent. */
+let audioUnavailable = false;
 
 const context = canvas.getContext("2d");
 const image = context.createImageData(canvas.width, canvas.height);
@@ -287,8 +289,8 @@ function buildKeypad() {
     button.addEventListener("pointerdown", (event) => {
       // Keep receiving this pointer's events even if it slides off the key.
       button.setPointerCapture(event.pointerId);
-      startAudio();
       setKey(key, true);
+      startAudio();
     });
     for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
       button.addEventListener(type, () => setKey(key, false));
@@ -366,9 +368,9 @@ function wireControls() {
     const key = keysByCode.get(event.code);
     if (key !== undefined) {
       event.preventDefault();
-      startAudio();
       // A held key repeats keydown; it is already down.
       if (!event.repeat) setKey(key, true);
+      startAudio();
     } else if (event.key === "-") {
       changeSpeed(-1);
     } else if (event.key === "+" || event.key === "=") {
@@ -595,9 +597,31 @@ const PATTERN_LEVEL = 0.1;
  */
 const PATTERN_BASE_RATE = 4000;
 
-/** Creates the buzzer on the first key press or click: browsers keep audio off until the user interacts. */
+/**
+ * Makes the buzzer on the first key press or click, since browsers keep audio
+ * off until the user interacts, and wakes it on the later ones: Safari
+ * suspends a page's audio, when its tab is hidden or another app takes the
+ * sound, and only the page can resume it, during an interaction. Sound is
+ * optional: in a browser without Web Audio the program runs silent, so this
+ * never throws.
+ */
 function startAudio() {
-  if (audio) return;
+  if (audioUnavailable) return;
+  if (audio) {
+    // "suspended", or Safari's own "interrupted". resume() may refuse, and
+    // then the next interaction tries again.
+    if (audio.context.state !== "running") audio.context.resume().catch(() => {});
+    return;
+  }
+  try {
+    audio = createAudio();
+  } catch {
+    audioUnavailable = true;
+  }
+}
+
+/** The buzzer's audio graph, both voices silent until `setSound` turns one up. */
+function createAudio() {
   const context = new AudioContext();
   const oscillator = context.createOscillator();
   oscillator.type = "square";
@@ -609,7 +633,7 @@ function startAudio() {
   const patternGain = context.createGain();
   patternGain.gain.value = 0;
   patternGain.connect(context.destination);
-  audio = { context, toneGain, patternGain, patternSource: null, patternKey: null };
+  return { context, toneGain, patternGain, patternSource: null, patternKey: null };
 }
 
 /** Sounds the buzzer this frame, or not: as the plain tone, or as the program's audio pattern once it has loaded one. */

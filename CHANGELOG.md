@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.9.5] - 2026-12-07
+
+### Fixed
+
+- **Sound in Safari** - the page resumes its sound when Safari has suspended it, after a switch of tab for one, instead of staying silent until a reload.
+- **Browsers without sound** - the page runs programs silently in a browser without Web Audio, where cartridges and keys did not work at all.
+
 ## [0.9.4] - 2026-12-07
 
 Internal maintenance only; no user-facing changes.
