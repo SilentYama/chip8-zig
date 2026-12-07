@@ -38,6 +38,7 @@ The browser page's JavaScript and CSS are checked with [Biome](https://biomejs.d
 `Esc` comes back to the cartridges, and `Esc` there quits.
 `chip8 path/to/rom.ch8` plays a ROM of your own instead, until `Esc` quits.
 Either way it runs in the terminal you start it from, which needs 66x20 cells and true colour, and 130x36 cells for SUPER-CHIP's hires mode; with that much room it draws every screen twice as large.
+With `NO_COLOR` set it draws in the terminal's own colours instead: lit pixels as blocks, whatever their colour, and the cartridges as outlines.
 `-` and `+` change the speed in instructions per frame.
 
 The 16 keys of the CHIP-8 keypad sit on the left block of the keyboard, in the same grid:

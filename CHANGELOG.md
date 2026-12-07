@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.12.2] - 2026-12-07
+
+### Fixed
+
+- **Terminal with NO_COLOR** - the screen no longer stays blank when `NO_COLOR` is set: the terminal UI draws lit pixels as blocks in the terminal's own colours, and the cartridges as outlines.
+
 ## [0.12.1] - 2026-12-07
 
 ### Added

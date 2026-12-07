@@ -207,6 +207,9 @@ fn play(io: Io, gpa: Allocator, arena: Allocator, environ_map: *std.process.Envi
         .environ_map = environ_map,
         .keypad = .{ .releases_reported = vx.caps.kitty_keyboard },
         .has_picker = session == .cartridges,
+        // libvaxis drops every colour when NO_COLOR is set, so the UI then
+        // draws with characters what it otherwise draws with colours.
+        .monochrome = vx.caps.no_color,
     };
     switch (session) {
         .file => |program| try ui.start(program),
@@ -251,6 +254,9 @@ const Ui = struct {
     /// Whether the session offers the cartridges, which Esc goes back to
     /// from a game; without them Esc quits.
     has_picker: bool,
+    /// Whether the terminal shows no colours: the screen's pixels and the
+    /// cartridges' tiles are then drawn with characters alone.
+    monochrome: bool,
     /// What the frames show.
     showing: enum { picker, program } = .picker,
     picker: Picker = .{},
@@ -421,13 +427,13 @@ const Ui = struct {
             .height = status_rows,
         });
         if (picking) {
-            self.picker.draw(inside);
+            self.picker.draw(inside, self.monochrome);
             _ = status.printSegment(.{ .text = "Arrows choose   Tab next platform   Enter plays   Esc quits" }, .{ .wrap = .none });
             _ = status.printSegment(.{ .text = "Games from the CHIP-8 Archive, free to share under CC0." }, .{ .row_offset = 1, .wrap = .none });
             return;
         }
 
-        drawScreen(inside, &self.machine.display, size, self.colors);
+        drawScreen(inside, &self.machine.display, size, self.colors, self.monochrome);
         const leave = if (self.has_picker) "Esc back" else "Esc to quit";
         if (self.stopped) |err| {
             // The reason can be longer than a line, so it may take both.
@@ -483,18 +489,34 @@ fn pickerMove(key: vaxis.Key) ?Picker.Move {
 }
 
 /// Draws the CHIP-8 screen into `win` at `size`, two pixels per cell, in
-/// `colors`, indexed by `Display.color`.
-fn drawScreen(win: vaxis.Window, display: *const Display, size: Size, colors: [4]vaxis.Color) void {
+/// `colors`, indexed by `Display.color`. A `monochrome` terminal shows the
+/// lit pixels, whatever their colour, as blocks in its own text colour.
+fn drawScreen(win: vaxis.Window, display: *const Display, size: Size, colors: [4]vaxis.Color, monochrome: bool) void {
     const scale = size.scale();
     for (0..size.rows()) |row| {
         for (0..size.columns()) |column| {
-            win.writeCell(@intCast(column), @intCast(row), .{
+            const top = display.color(column * scale, 2 * row * scale);
+            const bottom = display.color(column * scale, (2 * row + 1) * scale);
+            win.writeCell(@intCast(column), @intCast(row), if (monochrome) .{
+                .char = .{ .grapheme = block(top != 0, bottom != 0), .width = 1 },
+            } else .{
                 .char = .{ .grapheme = "▀", .width = 1 },
-                .style = .{
-                    .fg = colors[display.color(column * scale, 2 * row * scale)],
-                    .bg = colors[display.color(column * scale, (2 * row + 1) * scale)],
-                },
+                .style = .{ .fg = colors[top], .bg = colors[bottom] },
             });
         }
     }
+}
+
+/// The character for a cell whose upper pixel is lit if `top` and lower
+/// pixel if `bottom`, drawn in the terminal's own colours.
+fn block(top: bool, bottom: bool) []const u8 {
+    if (top) return if (bottom) "█" else "▀";
+    return if (bottom) "▄" else " ";
+}
+
+test block {
+    try std.testing.expectEqualStrings(" ", block(false, false));
+    try std.testing.expectEqualStrings("▀", block(true, false));
+    try std.testing.expectEqualStrings("▄", block(false, true));
+    try std.testing.expectEqualStrings("█", block(true, true));
 }

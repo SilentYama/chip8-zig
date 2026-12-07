@@ -111,4 +111,5 @@ test {
     _ = @import("FlagStore.zig");
     _ = @import("Keypad.zig");
     _ = @import("Picker.zig");
+    _ = @import("tui.zig");
 }

@@ -13,7 +13,7 @@ Status: `[ ]` to do · `[~]` in progress · `[x]` done (then swept to the archiv
 - [~] TERMINAL - **Cartridges in the terminal** - `chip8` with no ROM shows the attract screen, then the eighteen cartridges on a page per platform, each started with its speed and archive quirks, so the terminal needs no ROM or option to play.
   - [x] One cartridge list, in `src/cartridges/`, for the page and the terminal.
   - [x] Cartridge picker in the terminal UI, back to it with Esc.
-  - [ ] Monochrome drawing under `NO_COLOR`: lit pixels as block characters and tiles with an outline, since without colours the screen shows nothing.
+  - [x] Monochrome drawing under `NO_COLOR`: lit pixels as block characters and tiles with an outline, since without colours the screen shows nothing.
   - [ ] Hires in a terminal smaller than 130x36, scaled down to lores, so the hires games play in a default-sized window.
   - [ ] Attract screen in the terminal before the picker.
   - [ ] Files from disk run with Octo's quirks, as in the page.

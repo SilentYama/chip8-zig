@@ -168,17 +168,20 @@ const muted: vaxis.Color = .rgbFromUint(0x5c5249);
 const amber: vaxis.Color = .rgbFromUint(0xffbf47);
 
 /// Draws the picker into `win`, the inside of the console's frame: 128x32
-/// cells, or 64x16 in a small terminal, which gets smaller tiles.
-pub fn draw(self: Picker, win: vaxis.Window) void {
+/// cells, or 64x16 in a small terminal, which gets smaller tiles. A
+/// `monochrome` terminal, one with NO_COLOR set, gets what the colours draw
+/// redrawn with characters.
+pub fn draw(self: Picker, win: vaxis.Window, monochrome: bool) void {
     const layout = if (win.width >= 128) large else small;
-    drawTabs(win, layout, self.shelf);
+    drawTabs(win, layout, self.shelf, monochrome);
 
     const shelf = shelves[self.shelf];
     for (0..shelf.count) |spot| {
         const x = layout.left + @as(u16, @intCast(spot % columns)) * (layout.tile_width + layout.gap_x);
         const y = layout.top + @as(u16, @intCast(spot / columns)) * (layout.tile_height + layout.gap_y);
-        drawTile(win, layout, x, y, shelf.first + spot, shell_colors[spot % shell_colors.len]);
-        if (spot == self.spot) drawFrame(win, x - 1, y - 1, layout.tile_width + 2, layout.tile_height + 2);
+        drawTile(win, layout, x, y, shelf.first + spot, shell_colors[spot % shell_colors.len], monochrome);
+        // The chosen tile's frame sits in the gaps around it.
+        if (spot == self.spot) drawBox(win, x - 1, y - 1, layout.tile_width + 2, layout.tile_height + 2, heavy, .{ .fg = amber });
     }
 
     // The chosen game: its title and authors, then the keys it reads.
@@ -198,14 +201,15 @@ pub fn draw(self: Picker, win: vaxis.Window) void {
     _ = info.printSegment(.{ .text = cartridge.keys }, .{ .row_offset = 1, .wrap = .word });
 }
 
-/// The platforms' tabs, centred, the shown one in amber.
-fn drawTabs(win: vaxis.Window, layout: Layout, shown: usize) void {
+/// The platforms' tabs, centred, the shown one in amber, or in reverse
+/// video on a `monochrome` terminal.
+fn drawTabs(win: vaxis.Window, layout: Layout, shown: usize, monochrome: bool) void {
     const gap = 2;
     var width: usize = gap * (shelves.len - 1);
     for (shelves) |shelf| width += vaxis.gwidth.gwidth(shelf.tab, .unicode);
     var col: u16 = @intCast((win.width - width) / 2);
     for (shelves, 0..) |shelf, index| {
-        const style: vaxis.Style = if (index == shown) .{ .fg = ink, .bg = amber, .bold = true } else .{};
+        const style: vaxis.Style = if (index == shown) .{ .fg = ink, .bg = amber, .bold = true, .reverse = monochrome } else .{};
         const end = win.printSegment(.{ .text = shelf.tab, .style = style }, .{
             .row_offset = layout.tabs_row,
             .col_offset = col,
@@ -218,19 +222,25 @@ fn drawTabs(win: vaxis.Window, layout: Layout, shown: usize) void {
 /// One cartridge's tile with its top left corner at `x`, `y`: a shell in
 /// `shell` with a narrower lip on top, a cream label with the title, and a
 /// foot with three dots and, on XO-CHIP, the four colours of its palette.
-fn drawTile(win: vaxis.Window, layout: Layout, x: u16, y: u16, index: usize, shell: u24) void {
+/// A `monochrome` terminal gets the label's text inside an outline instead,
+/// since shell and label are drawn with colours alone.
+fn drawTile(win: vaxis.Window, layout: Layout, x: u16, y: u16, index: usize, shell: u24, monochrome: bool) void {
     const width = layout.tile_width;
     const shell_color: vaxis.Color = .rgbFromUint(shell);
-    // The lip: the lower half of the top row, two cells in from each side.
-    for (2..width - 2) |dx| {
-        win.writeCell(x + @as(u16, @intCast(dx)), y, .{
-            .char = .{ .grapheme = "▄", .width = 1 },
-            .style = .{ .fg = shell_color },
-        });
-    }
-    for (1..layout.tile_height) |dy| {
-        for (0..width) |dx| {
-            win.writeCell(x + @as(u16, @intCast(dx)), y + @as(u16, @intCast(dy)), .{ .style = .{ .bg = shell_color } });
+    if (monochrome) {
+        drawBox(win, x, y, width, layout.tile_height, rounded, .{});
+    } else {
+        // The lip: the lower half of the top row, two cells in from each side.
+        for (2..width - 2) |dx| {
+            win.writeCell(x + @as(u16, @intCast(dx)), y, .{
+                .char = .{ .grapheme = "▄", .width = 1 },
+                .style = .{ .fg = shell_color },
+            });
+        }
+        for (1..layout.tile_height) |dy| {
+            for (0..width) |dx| {
+                win.writeCell(x + @as(u16, @intCast(dx)), y + @as(u16, @intCast(dy)), .{ .style = .{ .bg = shell_color } });
+            }
         }
     }
 
@@ -241,7 +251,7 @@ fn drawTile(win: vaxis.Window, layout: Layout, x: u16, y: u16, index: usize, she
         .width = width - 2,
         .height = layout.label_rows,
     });
-    label.fill(.{ .style = .{ .bg = cream } });
+    if (!monochrome) label.fill(.{ .style = .{ .bg = cream } });
     var lines: [2][]const u8 = undefined;
     const title_rows: u16 = if (layout.authors_on_label) 1 else layout.label_rows;
     const count = wrap(titles[index], width - 3, lines[0..title_rows]);
@@ -260,7 +270,10 @@ fn drawTile(win: vaxis.Window, layout: Layout, x: u16, y: u16, index: usize, she
         });
     }
 
-    // The foot: three dots on the left, the palette on the right.
+    // The foot: three dots on the left, the palette on the right. In
+    // monochrome the palette has nothing to show, and a foot on the
+    // outline's bottom edge, as in the small layout, would break it.
+    if (monochrome and layout.foot_row == layout.tile_height - 1) return;
     const foot = y + layout.foot_row;
     for (1..4) |dx| {
         win.writeCell(x + @as(u16, @intCast(dx)), foot, .{
@@ -268,6 +281,7 @@ fn drawTile(win: vaxis.Window, layout: Layout, x: u16, y: u16, index: usize, she
             .style = .{ .fg = ink, .bg = shell_color },
         });
     }
+    if (monochrome) return;
     if (cartridges.all[index].colors) |colors| {
         const start = x + width - 2 - 4 * layout.swatch_width;
         for (colors, 0..) |color, swatch| {
@@ -279,23 +293,31 @@ fn drawTile(win: vaxis.Window, layout: Layout, x: u16, y: u16, index: usize, she
     }
 }
 
-/// A heavy amber frame around the chosen tile, in the gaps around it.
-fn drawFrame(win: vaxis.Window, x: u16, y: u16, width: u16, height: u16) void {
-    const style: vaxis.Style = .{ .fg = amber };
+/// The characters of a box: its corners top left, top right, bottom left and
+/// bottom right, then its horizontal and vertical lines.
+const BoxGlyphs = [6][]const u8;
+/// For the chosen tile's frame.
+const heavy: BoxGlyphs = .{ "┏", "┓", "┗", "┛", "━", "┃" };
+/// For a tile's outline in monochrome.
+const rounded: BoxGlyphs = .{ "╭", "╮", "╰", "╯", "─", "│" };
+
+/// A box of `width` by `height` cells with its top left corner at `x`, `y`,
+/// drawn in `glyphs` and `style`; the cells inside are left as they are.
+fn drawBox(win: vaxis.Window, x: u16, y: u16, width: u16, height: u16, glyphs: BoxGlyphs, style: vaxis.Style) void {
     const right = x + width - 1;
     const bottom = y + height - 1;
     for (x + 1..right) |col| {
-        win.writeCell(@intCast(col), y, .{ .char = .{ .grapheme = "━", .width = 1 }, .style = style });
-        win.writeCell(@intCast(col), bottom, .{ .char = .{ .grapheme = "━", .width = 1 }, .style = style });
+        win.writeCell(@intCast(col), y, .{ .char = .{ .grapheme = glyphs[4], .width = 1 }, .style = style });
+        win.writeCell(@intCast(col), bottom, .{ .char = .{ .grapheme = glyphs[4], .width = 1 }, .style = style });
     }
     for (y + 1..bottom) |row| {
-        win.writeCell(x, @intCast(row), .{ .char = .{ .grapheme = "┃", .width = 1 }, .style = style });
-        win.writeCell(right, @intCast(row), .{ .char = .{ .grapheme = "┃", .width = 1 }, .style = style });
+        win.writeCell(x, @intCast(row), .{ .char = .{ .grapheme = glyphs[5], .width = 1 }, .style = style });
+        win.writeCell(right, @intCast(row), .{ .char = .{ .grapheme = glyphs[5], .width = 1 }, .style = style });
     }
-    win.writeCell(x, y, .{ .char = .{ .grapheme = "┏", .width = 1 }, .style = style });
-    win.writeCell(right, y, .{ .char = .{ .grapheme = "┓", .width = 1 }, .style = style });
-    win.writeCell(x, bottom, .{ .char = .{ .grapheme = "┗", .width = 1 }, .style = style });
-    win.writeCell(right, bottom, .{ .char = .{ .grapheme = "┛", .width = 1 }, .style = style });
+    win.writeCell(x, y, .{ .char = .{ .grapheme = glyphs[0], .width = 1 }, .style = style });
+    win.writeCell(right, y, .{ .char = .{ .grapheme = glyphs[1], .width = 1 }, .style = style });
+    win.writeCell(x, bottom, .{ .char = .{ .grapheme = glyphs[2], .width = 1 }, .style = style });
+    win.writeCell(right, bottom, .{ .char = .{ .grapheme = glyphs[3], .width = 1 }, .style = style });
 }
 
 /// Splits `text` at its spaces into lines of at most `width` characters,
