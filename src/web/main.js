@@ -37,6 +37,29 @@ const KEYPAD = [
   { key: 0xf, code: "KeyV", label: "V" },
 ];
 
+/**
+ * The cartridges on the page: CC0 games from the CHIP-8 Archive, copied into
+ * cartridges/ (see the README there). `speed` is the instructions per frame
+ * the archive recommends for each; `keys` names the keyboard keys the game
+ * reads, as found in the ROM itself, with W A S D for keypad 5 7 8 9 and E
+ * for 6, the layout these Octo games are made for.
+ */
+const CARTRIDGES = [
+  { file: "br8kout.ch8", title: "Br8kout", authors: "SharpenedSpoon", speed: 7, keys: "A and D move the paddle." },
+  { file: "superpong.ch8", title: "Super Pong", authors: "offstatic", speed: 30, keys: "W A S D move, E is the action key." },
+  { file: "flightrunner.ch8", title: "Flight Runner", authors: "TodPunk", speed: 15, keys: "W A S D steer." },
+  { file: "dinorun.ch8", title: "Dino Run", authors: "Andrezinrc", speed: 15, keys: "W jumps." },
+  { file: "snek.ch8", title: "Snek", authors: "JohnEarnest", speed: 1000, keys: "W A S D steer the snake." },
+  { file: "spacejam.ch8", title: "Spacejam!", authors: "WilliamDonnelly", speed: 100, keys: "Any key starts, then W A S D fly the ship." },
+  { file: "piper.ch8", title: "Piper", authors: "Aeris, JordanMecom, LillianWang", speed: 200, keys: "Any key starts, then W A S D move and E is the action key." },
+  { file: "outlaw.ch8", title: "Outlaw", authors: "JohnEarnest", speed: 15, keys: "W A S D move, E fires." },
+  // The archive recommends 1000, at which the bullets are hard to follow.
+  { file: "danm8ku.ch8", title: "Danm8ku", authors: "buffi", speed: 500, keys: "Any key starts, then W A S D dodge the bullets." },
+];
+
+/** Shell colours for the cartridges, taken in turn: the mockup's palette. */
+const CARTRIDGE_COLORS = ["#3f88c5", "#f2c14e", "#4c9f70", "#9b5de5", "#e4572e"];
+
 /** Why the machine stopped, by the status `runFrame` returns (see src/web/main.zig). */
 const STOP_REASONS = {
   1: "is not a CHIP-8 instruction",
@@ -56,6 +79,11 @@ const slotElement = document.getElementById("slot");
 const powerElement = document.getElementById("power");
 const statusElement = document.getElementById("status");
 const themeButton = document.getElementById("theme-toggle");
+const cartridgeGrid = document.getElementById("cartridge-grid");
+const consoleElement = document.querySelector(".console");
+
+/** The cartridges' buttons, in the order of CARTRIDGES. */
+const cartridgeButtons = [];
 
 /** The keypad's buttons, by keypad key. */
 const keyButtons = new Map();
@@ -101,7 +129,57 @@ async function start() {
     return;
   }
   wireControls();
+  buildCartridges();
   requestAnimationFrame(frameLoop);
+}
+
+/** Adds a cartridge for each entry of CARTRIDGES after the load slot, which stays first in the grid. */
+function buildCartridges() {
+  CARTRIDGES.forEach((cartridge, index) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "cartridge";
+    button.style.setProperty("--cartridge", CARTRIDGE_COLORS[index % CARTRIDGE_COLORS.length]);
+    button.setAttribute("aria-pressed", "false");
+    button.setAttribute("aria-label", `${cartridge.title}, by ${cartridge.authors}`);
+
+    const lip = document.createElement("span");
+    lip.className = "cartridge-lip";
+    const body = document.createElement("span");
+    body.className = "cartridge-body";
+    const label = document.createElement("span");
+    label.className = "cartridge-label";
+    label.textContent = cartridge.title;
+    const dots = document.createElement("span");
+    dots.className = "cartridge-dots";
+    dots.setAttribute("aria-hidden", "true");
+    dots.append(...Array.from({ length: 3 }, () => document.createElement("span")));
+    body.append(label, dots);
+    button.append(lip, body);
+
+    button.addEventListener("click", () => insertCartridge(cartridge));
+    cartridgeButtons.push(button);
+    cartridgeGrid.append(button);
+  });
+}
+
+async function insertCartridge(cartridge) {
+  startAudio();
+  let bytes;
+  try {
+    const response = await fetch(`cartridges/${cartridge.file}`);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    bytes = new Uint8Array(await response.arrayBuffer());
+  } catch (error) {
+    setStatus(`${cartridge.title} did not load (${error.message}).`);
+    return;
+  }
+  speed = cartridge.speed;
+  showSpeed();
+  loadProgram(cartridge.title, bytes, cartridge);
+  // On a narrow screen the console may be scrolled away above the cartridges.
+  const smooth = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  consoleElement.scrollIntoView({ block: "nearest", behavior: smooth ? "smooth" : "auto" });
 }
 
 function buildKeypad() {
@@ -180,6 +258,10 @@ function wireControls() {
     const file = fileInput.files[0];
     if (!file) return;
     startAudio();
+    // A cartridge's recommended speed belongs to that game, so a file from
+    // disk starts again from the default.
+    speed = DEFAULT_SPEED;
+    showSpeed();
     loadProgram(file.name, new Uint8Array(await file.arrayBuffer()));
     // Let the same file be chosen again later.
     fileInput.value = "";
@@ -187,7 +269,7 @@ function wireControls() {
 
   runButton.addEventListener("click", () => setRunning(!running));
   resetButton.addEventListener("click", () => {
-    if (program) loadProgram(program.name, program.bytes);
+    if (program) loadProgram(program.name, program.bytes, program.cartridge);
   });
   document.getElementById("slower").addEventListener("click", () => changeSpeed(-1));
   document.getElementById("faster").addEventListener("click", () => changeSpeed(1));
@@ -216,7 +298,11 @@ function wireControls() {
   });
 }
 
-function loadProgram(name, bytes) {
+/**
+ * Starts `bytes` as the program in the slot. `cartridge` is the entry of
+ * CARTRIDGES it came from, or null for a file loaded from disk.
+ */
+function loadProgram(name, bytes, cartridge = null) {
   const capacity = chip8.romBufferSize();
   if (bytes.length > capacity) {
     setStatus(`${name} is ${bytes.length} bytes, more than the ${capacity} bytes a CHIP-8 program can have.`);
@@ -228,8 +314,11 @@ function loadProgram(name, bytes) {
   // Keys held now stay held in the new machine.
   for (const [key, button] of keyButtons) chip8.setKey(key, button.hasAttribute("data-held"));
 
-  program = { name, bytes };
+  program = { name, bytes, cartridge };
   slotElement.textContent = name;
+  CARTRIDGES.forEach((entry, index) => {
+    cartridgeButtons[index].setAttribute("aria-pressed", String(entry === cartridge));
+  });
   stopped = false;
   resetButton.disabled = false;
   setRunning(true);
@@ -241,7 +330,16 @@ function setRunning(run) {
   runButton.disabled = !program || stopped;
   runButton.textContent = running ? "Pause" : "Run";
   powerElement.toggleAttribute("data-on", running);
-  if (!stopped) setStatus(running ? `Running ${program.name}.` : `${program.name} is paused.`);
+  if (stopped) return;
+  if (!running) {
+    setStatus(`${program.name} is paused.`);
+  } else if (program.cartridge) {
+    // A cartridge's status line says who made it and how to play it.
+    const { title, authors, keys } = program.cartridge;
+    setStatus(`Running ${title}, by ${authors}. ${keys}`);
+  } else {
+    setStatus(`Running ${program.name}.`);
+  }
 }
 
 function setKey(key, pressed) {

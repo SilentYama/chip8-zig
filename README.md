@@ -45,7 +45,9 @@ The CHIP-8 buzzer rings the terminal bell once at the start of each sound, since
 `zig build web` builds the browser version into `zig-out/web/`: the emulator compiled to WebAssembly and the page around it.
 Browsers do not run WebAssembly in a page opened as a file, so serve that folder, for example with `py -m http.server -d zig-out/web` (or `python3 -m http.server -d zig-out/web`), and open <http://localhost:8000>.
 
-The page loads a program from disk and plays it with the same keys as the terminal, or with the keypad on the page.
+The page offers nine games as cartridges, CC0 programs from the [CHIP-8 Archive](https://johnearnest.github.io/chip8Archive/) listed in `src/web/cartridges/README.md`, and loads any other program from disk.
+The archive has many more games: the ones made for plain CHIP-8 run here, those for SUPER-CHIP and XO-CHIP do not yet.
+Programs play with the same keys as the terminal, or with the keypad on the page.
 The buzzer is a real tone there, lasting as long as the program asks.
 It has a light and a dark theme, following the system setting until the theme button picks one.
 

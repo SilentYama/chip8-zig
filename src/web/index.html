@@ -84,14 +84,19 @@
     <section class="cartridges" id="cartridges" aria-labelledby="cartridges-title">
       <div class="cartridges-head">
         <h2 id="cartridges-title">Cartridges</h2>
-        <span>Load your own .ch8 file.</span>
+        <span>Pick one, or load your own .ch8 file.</span>
       </div>
-      <div class="cartridge-grid">
+      <!-- The load slot comes first; main.js adds a cartridge for each program in its list after it. -->
+      <div class="cartridge-grid" id="cartridge-grid">
         <label class="cartridge-load">
           <input type="file" id="rom-file" accept=".ch8,.c8">
           + Load<br>.ch8
         </label>
       </div>
+      <p class="cartridges-note">
+        These games come from the <a href="https://johnearnest.github.io/chip8Archive/">CHIP-8 Archive</a>, free to share under CC0.
+        The archive has many more: this emulator runs the ones made for plain CHIP-8.
+      </p>
     </section>
 
     <footer class="footer">

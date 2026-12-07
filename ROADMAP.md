@@ -13,7 +13,7 @@ Status: `[ ]` to do · `[~]` in progress · `[x]` done (then swept to the archiv
 - [~] WEB - **Browser build** - wasm32 core with a canvas page, working locally before anything is published.
   - [x] Core built for wasm32, with exports for loading a ROM, running a frame, the keys and the screen.
   - [x] Canvas page with the keypad on the keyboard and a 60 Hz loop, a ROM loaded from disk, served from a local static server.
-  - [ ] CC0 games from the CHIP-8 Archive to pick from.
+  - [x] CC0 games from the CHIP-8 Archive to pick from.
 - [ ] REPO - **Publication** - the repository goes public once the browser demo works locally.
   - [ ] Public GitHub repository, after a check of the history for anything not meant to be public.
   - [ ] CI: GitHub Actions running `zig build test` with the test ROMs on every push.

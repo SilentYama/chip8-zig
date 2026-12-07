@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-07
+
+### Added
+
+- **Cartridges** - the browser page offers nine CC0 games from the CHIP-8 Archive, each starting at its recommended speed with its controls in the status line.
+- **Where to find games** - the page and the README point to the CHIP-8 Archive for more programs.
+
 ## [0.5.1] - 2026-12-07
 
 ### Added
