@@ -14,11 +14,11 @@ Status: `[ ]` to do · `[~]` in progress · `[x]` done (then swept to the archiv
   - [x] Picture of the browser page, in the theme GitHub shows; how to install Zig 0.17.1 on each system.
   - [x] Pictures of the terminal UI: the attract screen and the cartridges.
   - [ ] Link to the live demo, once it is on GitHub Pages.
-  - [ ] GitHub description and topics.
+  - [x] GitHub description and topics.
 - [ ] REPO - **Publication** - the repository goes public once the browser demo works locally.
   - [x] Check of the history for anything not meant to be public.
-  - [ ] Public GitHub repository.
-  - [ ] CI: GitHub Actions running `zig build test` with the test ROMs on every push.
+  - [x] Public GitHub repository.
+  - [x] CI: GitHub Actions running `zig build test` with the test ROMs on every push.
   - [ ] Browser demo deployed to GitHub Pages.
 - [ ] TOOLS - **Debugger panels** - registers, stack, memory and disassembly next to the screen in the terminal UI, with pause and single step.
 

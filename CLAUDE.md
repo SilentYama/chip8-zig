@@ -10,6 +10,7 @@ The open work is in `ROADMAP.md`.
 - `zig build check` only type-checks. ZLS runs it on every save, so every compiled artifact must stay under it.
 - Serve the page with `py -m http.server -d zig-out/web`: opened as a file, it cannot load its WebAssembly.
 - `zig build test -Dupdate-screens` rewrites the reference screens in `tests/screens/`; check each new one by eye before committing it.
+- CI (`.github/workflows/ci.yml`) runs the tests on Linux, Windows and macOS with Timendus' suite at the commit in `TEST_SUITE_COMMIT`, the version the references match: a new version of the suite means new references.
 
 ## Toolchain
 

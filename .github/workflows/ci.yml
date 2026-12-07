@@ -1,0 +1,56 @@
+# On every push and pull request to main: the tests on Linux, Windows and
+# macOS, with Timendus' test ROMs, then the formatting, the page's lint and
+# the page's build on Linux.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  # Timendus' CHIP-8 test suite at v4.3, the ROMs the references in
+  # tests/screens/ were made with. The ROMs are GPL-3.0 and stay out of the
+  # repository, so CI fetches them; a new version of the suite means new
+  # references, made with -Dupdate-screens and checked by eye.
+  TEST_SUITE_COMMIT: 29996e227144f38226e1f854ed9f434a36926e45
+
+jobs:
+  test:
+    name: Tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      # With no version given, setup-zig installs build.zig.zon's minimum_zig_version.
+      - uses: mlugg/setup-zig@v2
+      - name: Fetch the test ROMs
+        shell: bash
+        run: |
+          git clone --quiet https://github.com/Timendus/chip8-test-suite.git "$RUNNER_TEMP/chip8-test-suite"
+          git -C "$RUNNER_TEMP/chip8-test-suite" checkout --quiet "$TEST_SUITE_COMMIT"
+          mkdir -p roms/test-suite
+          cp "$RUNNER_TEMP/chip8-test-suite/bin/"*.ch8 roms/test-suite/
+      - run: zig build test --summary all
+
+  checks:
+    name: Formatting, lint and page build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: mlugg/setup-zig@v2
+      - run: zig fmt --check src tests build.zig build.zig.zon
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: zig build web
