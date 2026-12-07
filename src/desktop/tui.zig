@@ -521,7 +521,7 @@ fn pickerMove(key: vaxis.Key) ?Picker.Move {
     return null;
 }
 
-/// Draws the CHIP-8 screen into `win` at `size`, two pixels per cell, in
+/// Draws the machine's screen into `win` at `size`, two pixels per cell, in
 /// `colors`, indexed by `Display.color`. A `monochrome` terminal shows the
 /// lit pixels, whatever their colour, as blocks in its own text colour.
 fn drawScreen(win: vaxis.Window, display: *const Display, size: Size, colors: [4]vaxis.Color, monochrome: bool) void {

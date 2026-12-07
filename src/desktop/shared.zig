@@ -8,10 +8,10 @@ const chip8 = @import("chip8");
 pub const default_speed = 11;
 
 /// Why the machine stopped, as the end of a sentence that starts with the
-/// failing opcode, such as "opcode 5001 is not a CHIP-8 instruction".
+/// failing opcode, such as "opcode 5001 is not a valid instruction".
 pub fn stopReason(err: chip8.Machine.StepError) []const u8 {
     return switch (err) {
-        error.InvalidOpcode => "is not a CHIP-8 instruction",
+        error.InvalidOpcode => "is not a valid instruction",
         error.MachineCodeCall => "calls COSMAC VIP machine code, which an emulator cannot run",
         error.StackOverflow => "calls a subroutine, but the stack is full",
         error.StackUnderflow => "returns from a subroutine, but none was called",

@@ -60,7 +60,7 @@
             </div>
             <!-- The screen takes the keyboard focus when a program starts, so
                  keys reach the program instead of scrolling the page. -->
-            <div class="screen" id="screen-area" tabindex="0" role="application" aria-label="CHIP-8 screen: while it has focus, the keyboard plays the program">
+            <div class="screen" id="screen-area" tabindex="0" role="application" aria-label="Screen: while it has focus, the keyboard plays the program">
               <canvas id="screen" width="128" height="64" aria-hidden="true"></canvas>
             </div>
             <div class="bezel-label bezel-caption" id="bezel-caption">
@@ -71,7 +71,7 @@
                   <span></span><span></span><span></span><span></span>
                 </span>
               </span>
-              <span>CHIP-8 interpreter written in Zig</span>
+              <span>Emulator written in Zig</span>
             </div>
           </div>
 
@@ -251,7 +251,7 @@
     </dialog>
 
     <footer class="footer">
-      <span>A CHIP-8 emulator written in Zig, with a terminal UI.</span>
+      <span>A CHIP-8, SUPER-CHIP and XO-CHIP emulator written in Zig, with a terminal UI.</span>
       <!-- Both files are copied next to the page by `zig build web`. Like every
            link that leaves the page, they open in a new tab, so a running
            program is not lost. -->

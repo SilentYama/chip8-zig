@@ -1,4 +1,5 @@
-//! CHIP-8 emulation core, imported by the frontends as `@import("chip8")`.
+//! The emulation core, for CHIP-8 and its extensions SUPER-CHIP and XO-CHIP,
+//! imported by the frontends as `@import("chip8")`.
 //!
 //! The core has no dependency on a window, audio or the operating system, so
 //! the same code backs the desktop runner, a browser build and the tests.

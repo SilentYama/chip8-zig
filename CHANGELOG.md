@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.12.6] - 2026-12-07
+
+### Changed
+
+- **Platform names** - the README, the page's footer and the caption under its screen name CHIP-8, SUPER-CHIP and XO-CHIP where they meant all three, and the README tells how the project grew from a CHIP-8 emulator.
+- **Invalid instructions** - a program that stops on a word that is no instruction now reads "is not a valid instruction", in the page and the terminal, instead of "is not a CHIP-8 instruction", which misled on the other platforms.
+
 ## [0.12.5] - 2026-12-07
 
 ### Changed

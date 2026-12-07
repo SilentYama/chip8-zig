@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-chip8-zig is a CHIP-8 emulator in Zig: a clean core, tests against known test ROMs, a terminal frontend and a browser demo.
+chip8-zig is an emulator in Zig for CHIP-8 and its extensions SUPER-CHIP and XO-CHIP: a clean core, tests against known test ROMs, a terminal frontend and a browser demo. It began as a CHIP-8 emulator, which gave it its name; where a text means all three platforms it names them, and "CHIP-8" alone means the original.
 The open work is in `ROADMAP.md`.
 
 ## Toolchain

@@ -63,7 +63,7 @@ comptime {
 /// What `step` can fail with. When it fails, the machine is left as it was
 /// before the instruction, so a frontend can show where execution stopped.
 pub const StepError = error{
-    /// A word that is not a CHIP-8 instruction, such as 5XY1.
+    /// A word that is no instruction of CHIP-8 or its extensions, such as 5XY1.
     InvalidOpcode,
     /// 0NNN: a call into a routine written in the machine code of the COSMAC
     /// VIP's own processor, which only the original hardware could run.
@@ -583,7 +583,7 @@ test "loadRom takes a ROM that fills all 64 KiB" {
 
 test "a failed step leaves pc on the failing instruction" {
     var machine: Machine = .init(0, .cosmac_vip);
-    // 5XY1 is not a CHIP-8 instruction.
+    // 5XY1 is an instruction on none of the platforms.
     try machine.loadRom(&.{ 0x50, 0x01 });
     try testing.expectError(error.InvalidOpcode, machine.step());
     try testing.expectEqual(@as(u12, program_start), machine.pc);

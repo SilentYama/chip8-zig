@@ -1,6 +1,6 @@
 # Roadmap
 
-`chip8-zig` - a CHIP-8 emulator in Zig, with a terminal frontend and a browser demo.
+`chip8-zig` - an emulator in Zig for CHIP-8, SUPER-CHIP and XO-CHIP, with a terminal frontend and a browser demo.
 
 This is a **to-do list**, not a phase log.
 Open work sits on top, ordered by what to do next; shipped work is compressed into the Done archive at the bottom (newest first).
@@ -10,7 +10,6 @@ Status: `[ ]` to do · `[~]` in progress · `[x]` done (then swept to the archiv
 
 ## To do  (top = next)
 
-- [ ] REPO - **Wording past CHIP-8** - once XO-CHIP runs, check the texts that still speak of CHIP-8 alone; the name chip8-zig stays, and the README says the project began as a CHIP-8 emulator.
 - [ ] REPO - **Publication** - the repository goes public once the browser demo works locally.
   - [ ] Public GitHub repository, after a check of the history for anything not meant to be public.
   - [ ] CI: GitHub Actions running `zig build test` with the test ROMs on every push.
@@ -20,6 +19,7 @@ Status: `[ ]` to do · `[~]` in progress · `[x]` done (then swept to the archiv
 
 ## Done  (archive - one line per shipped milestone, newest first; detail in `CHANGELOG.md` + git)
 
+- [x] **Wording past CHIP-8** - the README, the page and the messages name CHIP-8, SUPER-CHIP and XO-CHIP where they mean all three; the name chip8-zig stays, and the README tells how the project began as a CHIP-8 emulator. *(v0.12.6)*
 - [x] **Cartridges in the terminal** - `chip8` with no ROM opens on the attract screen and offers the page's eighteen cartridges, from one list for both frontends, on a page per platform, also with `NO_COLOR` and in a default-sized window; files run with Octo's quirks, as in the page. *(v0.12.5)*
 - [x] **Phone and tablet layout** - the keypad beside the screen on an upright tablet; on a phone the console alone with a full-screen menu for the cartridges, Machine and the theme, and held sideways the screen beside the keypad. *(v0.11.4)*
 - [x] **SUPER-CHIP and XO-CHIP in the page** - the bezel names the platform the program runs, with Save light, sound switch and palette; cartridge shelves by platform with ten more archive games; the Machine panel for each program's quirks and colours. *(v0.10.2)*

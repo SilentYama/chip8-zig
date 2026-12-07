@@ -1,8 +1,9 @@
 # chip8-zig
 
-A CHIP-8 emulator written in Zig that you play inside your terminal.
+An emulator written in Zig for CHIP-8 and its two best-known extensions, SUPER-CHIP and XO-CHIP, which you play inside your terminal.
 
-There is no window: the CHIP-8 screen is drawn in the terminal itself with half-block characters, two pixels to a character cell, the keypad is read with its key releases, as CHIP-8 games need, and the buzzer rings the terminal bell.
+It began as a CHIP-8 emulator, which gave it its name, and took on the extensions once CHIP-8 ran in full.
+There is no window: the screen is drawn in the terminal itself with half-block characters, two pixels to a character cell, the keypad is read with its key releases, as many games need, and the buzzer rings the terminal bell.
 The same core also builds to WebAssembly, for a browser page.
 
 - Terminal UI - a full-screen terminal program built on [libvaxis](https://github.com/rockorager/libvaxis), with eighteen free games built in, adjustable speed and a headless mode for scripts.
@@ -16,6 +17,7 @@ The same core also builds to WebAssembly, for a browser page.
 
 CHIP-8 is a small virtual machine from the 1970s, made so that games could be written once and run on the hobby computers of the time, starting with the COSMAC VIP.
 It has 4 KiB of memory, 16 registers, a 64x32 monochrome screen and a 16-key hexadecimal keypad, which makes it the usual first step into emulation.
+SUPER-CHIP extended it in 1991 on HP 48 calculators with a 128x64 mode, scrolling and larger sprites, and XO-CHIP, made in 2014 for the Octo tools, adds 64 KB of memory, four colours and sound.
 
 ## Building
 
@@ -76,7 +78,7 @@ CHIP-8 interpreters differ in a few details, the quirks, and a program runs as i
 Browsers do not run WebAssembly in a page opened as a file, so serve that folder, for example with `py -m http.server -d zig-out/web` (or `python3 -m http.server -d zig-out/web`), and open <http://localhost:8000>.
 
 The page offers eighteen games as cartridges, on a shelf for each platform, CC0 programs from the [CHIP-8 Archive](https://johnearnest.github.io/chip8Archive/) listed in `src/cartridges/README.md`, and loads any other program from disk.
-Until one is picked, the console runs its attract screen, a hires CHIP-8 program of its own that `src/cartridges/attract.zig` builds from readable instructions and pixel-art glyphs.
+Until one is picked, the console runs its attract screen, a SUPER-CHIP program of its own that `src/cartridges/attract.zig` builds from readable instructions and pixel-art glyphs.
 The archive has many more games, which load from disk too, for all three platforms.
 Each cartridge runs with the quirks its archive entry declares and, on XO-CHIP, in the colours it gives; a program loaded from disk runs with Octo's quirks, in four colours of the page's own.
 The Machine button opens the settings of the program in the slot, over the page: one of the quirk profiles or settings of your own, and its four colours, kept for that program in the browser.

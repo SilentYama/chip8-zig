@@ -127,7 +127,7 @@ const CARTRIDGE_COLORS = ["#3f88c5", "#f2c14e", "#4c9f70", "#9b5de5", "#e4572e"]
 
 /** Why the machine stopped, by the status `runFrame` returns (see src/web/main.zig). */
 const STOP_REASONS = {
-    1: "is not a CHIP-8 instruction",
+    1: "is not a valid instruction",
     2: "calls COSMAC VIP machine code, which an emulator cannot run",
     3: "calls a subroutine, but the stack is full",
     4: "returns from a subroutine, but none was called",
