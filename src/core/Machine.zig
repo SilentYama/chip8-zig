@@ -14,6 +14,7 @@
 const std = @import("std");
 const font = @import("font.zig");
 const Instruction = @import("instruction.zig").Instruction;
+const Quirks = @import("quirks.zig").Quirks;
 
 const Machine = @This();
 
@@ -87,13 +88,20 @@ keys: [16]bool,
 /// The key that FX0A has seen pressed and now waits to see released, or
 /// null when no FX0A is waiting on a key.
 pending_key: ?u4,
+/// Whether a display frame has begun since the last sprite was drawn. With
+/// the `display_wait` quirk, DXYN draws only then, which allows one sprite
+/// per frame; `tickTimers` marks each new frame.
+display_ready: bool,
+/// The behaviours this machine follows where interpreters differ.
+quirks: Quirks,
 /// Random source for CXNN. The frontend picks the seed, so a test can replay
 /// a run exactly.
 prng: std.Random.DefaultPrng,
 
 /// A machine just switched on: all memory clear except the font, every
-/// register at zero, execution about to start at `program_start`.
-pub fn init(seed: u64) Machine {
+/// register at zero, execution about to start at `program_start`. `quirks`
+/// is the interpreter to behave like, such as `.cosmac_vip`.
+pub fn init(seed: u64, quirks: Quirks) Machine {
     var machine: Machine = .{
         .memory = @splat(0),
         .v = @splat(0),
@@ -106,6 +114,8 @@ pub fn init(seed: u64) Machine {
         .display = @splat(false),
         .keys = @splat(false),
         .pending_key = null,
+        .display_ready = true,
+        .quirks = quirks,
         .prng = .init(seed),
     };
     @memcpy(machine.memory[font.address..][0..font.data.len], &font.data);
@@ -141,11 +151,13 @@ pub fn step(self: *Machine) StepError!void {
     try self.execute(instruction);
 }
 
-/// Counts both timers down by one. The frontend calls this 60 times per
-/// second, however many instructions it runs in between.
+/// Counts both timers down by one and starts a new display frame. The
+/// frontend calls this 60 times per second, however many instructions it
+/// runs in between.
 pub fn tickTimers(self: *Machine) void {
     if (self.delay_timer > 0) self.delay_timer -= 1;
     if (self.sound_timer > 0) self.sound_timer -= 1;
+    self.display_ready = true;
 }
 
 /// Whether the buzzer should be sounding right now.
@@ -209,10 +221,13 @@ fn execute(self: *Machine, instruction: Instruction) StepError!void {
         },
         // ANNN sets I = NNN.
         0xA => self.i = instruction.nnn(),
-        // TODO: put the SUPER-CHIP reading of BNNN behind a quirk setting: BXNN, a jump to XNN + VX.
-        // BNNN jumps to NNN + V0, the COSMAC VIP reading. The sum can pass
-        // the end of memory, and wraps to 12 bits like `pc` does.
-        0xB => self.pc = @truncate(@as(u16, instruction.nnn()) + self.v[0]),
+        // BNNN jumps to NNN + V0, or with the `jump_with_vx` quirk reads as
+        // BXNN, a jump to XNN + VX: the X of BXNN is the first digit of NNN.
+        // The sum can pass the end of memory, and wraps to 12 bits like `pc`.
+        0xB => {
+            const offset = self.v[if (self.quirks.jump_with_vx) instruction.x else 0];
+            self.pc = @truncate(@as(u16, instruction.nnn()) + offset);
+        },
         // CXNN sets VX to a random byte masked with NN.
         0xC => self.v[instruction.x] = self.prng.random().int(u8) & instruction.nn(),
         // DXYN draws the N-row sprite at I to (VX, VY); VF = 1 if a lit pixel was erased.
@@ -265,13 +280,11 @@ fn arithmetic(self: *Machine, instruction: Instruction) StepError!void {
     switch (instruction.n) {
         // 8XY0 sets VX = VY.
         0x0 => self.v[x] = vy,
-        // TODO: put the VF reset behind a quirk setting; SUPER-CHIP and modern interpreters leave VF alone in 8XY1-8XY3.
-        // 8XY1, 8XY2 and 8XY3 set VX to VX OR, AND, XOR VY. On the COSMAC
-        // VIP they also set VF to 0, a side effect of how its interpreter
-        // ran them, and some programs rely on it.
-        0x1 => self.setWithFlag(x, vx | vy, 0),
-        0x2 => self.setWithFlag(x, vx & vy, 0),
-        0x3 => self.setWithFlag(x, vx ^ vy, 0),
+        // 8XY1, 8XY2 and 8XY3 set VX to VX OR, AND, XOR VY, and with the
+        // `vf_reset` quirk also set VF to 0.
+        0x1 => self.logic(x, vx | vy),
+        0x2 => self.logic(x, vx & vy),
+        0x3 => self.logic(x, vx ^ vy),
         // 8XY4 adds VY to VX; VF = 1 if the sum passed 255 and wrapped.
         0x4 => {
             const sum, const carry = @addWithOverflow(vx, vy);
@@ -282,13 +295,29 @@ fn arithmetic(self: *Machine, instruction: Instruction) StepError!void {
         // 0 when it did and wrapped around from 255.
         0x5 => self.setWithFlag(x, vx -% vy, @intFromBool(vx >= vy)),
         0x7 => self.setWithFlag(x, vy -% vx, @intFromBool(vy >= vx)),
-        // TODO: put the shift source behind a quirk setting; SUPER-CHIP shifts VX in place and ignores VY.
-        // 8XY6 and 8XYE shift VY one bit right or left and store it in VX,
-        // the COSMAC VIP reading; VF gets the bit that was shifted out.
-        0x6 => self.setWithFlag(x, vy >> 1, @truncate(vy)),
-        0xE => self.setWithFlag(x, vy << 1, @intCast(vy >> 7)),
+        // 8XY6 and 8XYE shift one bit right or left and store the result in
+        // VX; VF gets the bit that was shifted out. The value shifted is VY
+        // with the `shift_reads_vy` quirk, VX itself otherwise.
+        0x6, 0xE => {
+            const source = if (self.quirks.shift_reads_vy) vy else vx;
+            if (instruction.n == 0x6) {
+                self.setWithFlag(x, source >> 1, @truncate(source));
+            } else {
+                self.setWithFlag(x, source << 1, @intCast(source >> 7));
+            }
+        },
         // 8XY8-8XYD and 8XYF are not CHIP-8 instructions.
         else => return error.InvalidOpcode,
+    }
+}
+
+/// Writes the result of OR, AND or XOR to VX, then resets VF if the
+/// `vf_reset` quirk asks for it.
+fn logic(self: *Machine, x: u4, result: u8) void {
+    if (self.quirks.vf_reset) {
+        self.setWithFlag(x, result, 0);
+    } else {
+        self.v[x] = result;
     }
 }
 
@@ -324,17 +353,16 @@ fn miscellaneous(self: *Machine, instruction: Instruction) StepError!void {
             self.byteAtI(1).* = value / 10 % 10;
             self.byteAtI(2).* = value % 10;
         },
-        // TODO: put the I increment behind a quirk setting; SUPER-CHIP leaves I unchanged in FX55 and FX65.
         // FX55 stores V0 through VX in memory from I, and FX65 loads them
-        // back. On the COSMAC VIP both leave I just past the last byte they
-        // touched, at I + X + 1.
+        // back. With the `memory_increments_i` quirk both leave I just past
+        // the last byte they touched, at I + X + 1.
         0x55 => {
             for (0..@as(usize, x) + 1) |r| self.byteAtI(r).* = self.v[r];
-            self.i +%= @as(u16, x) + 1;
+            if (self.quirks.memory_increments_i) self.i +%= @as(u16, x) + 1;
         },
         0x65 => {
             for (0..@as(usize, x) + 1) |r| self.v[r] = self.byteAtI(r).*;
-            self.i +%= @as(u16, x) + 1;
+            if (self.quirks.memory_increments_i) self.i +%= @as(u16, x) + 1;
         },
         else => return error.InvalidOpcode,
     }
@@ -384,7 +412,19 @@ fn skipIf(self: *Machine, condition: bool) void {
 /// it, so drawing the same sprite twice in the same place erases it again,
 /// which is how CHIP-8 programs move things. Games read VF as a collision
 /// check, since a pixel turned off means two sprites overlapped.
+///
+/// With the `display_wait` quirk, a draw waits for a new display frame when
+/// one sprite has already been drawn in this one: like FX0A, the instruction
+/// moves `pc` back onto itself and runs again at the next step.
 fn draw(self: *Machine, instruction: Instruction) void {
+    if (self.quirks.display_wait) {
+        if (!self.display_ready) {
+            self.pc -%= 2;
+            return;
+        }
+        self.display_ready = false;
+    }
+
     // Read both coordinates before VF changes, because X or Y may be F itself.
     // The starting position wraps around the screen: x = 70 means column 6.
     const left = self.v[instruction.x] % display_width;
@@ -392,17 +432,24 @@ fn draw(self: *Machine, instruction: Instruction) void {
 
     var erased = false;
     for (0..instruction.n) |row| {
-        // TODO: put clipping behind a quirk setting; XO-CHIP wraps sprites around the screen edges instead.
-        // The sprite itself does not wrap: rows past the bottom edge and
-        // columns past the right edge are cut off, as on the COSMAC VIP.
-        const y = top + row;
-        if (y >= display_height) break;
+        // Rows past the bottom edge come back at the top with the
+        // `wrap_sprites` quirk, and are cut off without it. A sprite is at
+        // most 15 rows tall and 8 pixels wide, so one subtraction brings any
+        // row or column back on screen.
+        var y = top + row;
+        if (y >= display_height) {
+            if (!self.quirks.wrap_sprites) break;
+            y -= display_height;
+        }
 
         const sprite_row = self.byteAtI(row).*;
 
         for (0..8) |column| {
-            const x = left + column;
-            if (x >= display_width) break;
+            var x = left + column;
+            if (x >= display_width) {
+                if (!self.quirks.wrap_sprites) break;
+                x -= display_width;
+            }
 
             // Bit 7 is column 0, bit 6 column 1, and so on.
             const bit = @as(u8, 0x80) >> @intCast(column);
@@ -419,25 +466,25 @@ fn draw(self: *Machine, instruction: Instruction) void {
 const testing = std.testing;
 
 test "init loads the font and points pc at the program" {
-    const machine: Machine = .init(0);
+    const machine: Machine = .init(0, .cosmac_vip);
     try testing.expectEqualSlices(u8, &font.data, machine.memory[font.address..][0..font.data.len]);
     try testing.expectEqual(@as(u12, program_start), machine.pc);
 }
 
 test "loadRom copies the ROM to the program area" {
-    var machine: Machine = .init(0);
+    var machine: Machine = .init(0, .cosmac_vip);
     try machine.loadRom(&.{ 0x12, 0x34, 0x56 });
     try testing.expectEqualSlices(u8, &.{ 0x12, 0x34, 0x56 }, machine.memory[program_start..][0..3]);
 }
 
 test "loadRom refuses a ROM larger than memory" {
-    var machine: Machine = .init(0);
+    var machine: Machine = .init(0, .cosmac_vip);
     const rom: [max_rom_size + 1]u8 = @splat(0);
     try testing.expectError(error.RomTooLarge, machine.loadRom(&rom));
 }
 
 test "fetch reads two bytes big-endian and wraps at the end of memory" {
-    var machine: Machine = .init(0);
+    var machine: Machine = .init(0, .cosmac_vip);
     try machine.loadRom(&.{ 0xA2, 0xF0 });
     try testing.expectEqual(@as(u16, 0xA2F0), machine.fetch().raw());
 
@@ -448,7 +495,7 @@ test "fetch reads two bytes big-endian and wraps at the end of memory" {
 }
 
 test "a failed step leaves pc on the failing instruction" {
-    var machine: Machine = .init(0);
+    var machine: Machine = .init(0, .cosmac_vip);
     // 5XY1 is not a CHIP-8 instruction.
     try machine.loadRom(&.{ 0x50, 0x01 });
     try testing.expectError(error.InvalidOpcode, machine.step());
@@ -456,7 +503,7 @@ test "a failed step leaves pc on the failing instruction" {
 }
 
 test "tickTimers counts down and stops at zero" {
-    var machine: Machine = .init(0);
+    var machine: Machine = .init(0, .cosmac_vip);
     machine.delay_timer = 2;
     machine.sound_timer = 1;
     try testing.expect(machine.isBeeping());
@@ -471,17 +518,32 @@ test "tickTimers counts down and stops at zero" {
     try testing.expectEqual(@as(u8, 0), machine.sound_timer);
 }
 
-/// A fresh machine that has loaded `program` and run its first `steps`
-/// instructions, for the instruction tests below.
-fn testRun(program: []const u8, steps: usize) !Machine {
-    var machine: Machine = .init(0);
+/// The quirks of the instruction tests below: the COSMAC VIP's, without the
+/// display wait. Those tests check what each instruction does, not when, and
+/// with the wait a second DXYN would hold until a timer tick that no test
+/// gives it; the quirk tests at the end cover the wait itself.
+const test_quirks: Quirks = blk: {
+    var quirks = Quirks.cosmac_vip;
+    quirks.display_wait = false;
+    break :blk quirks;
+};
+
+/// A fresh machine with `quirks` that has loaded `program` and run its first
+/// `steps` instructions.
+fn runWith(quirks: Quirks, program: []const u8, steps: usize) !Machine {
+    var machine: Machine = .init(0, quirks);
     try machine.loadRom(program);
     for (0..steps) |_| try machine.step();
     return machine;
 }
 
+/// `runWith` with the quirks of the instruction tests.
+fn testRun(program: []const u8, steps: usize) !Machine {
+    return runWith(test_quirks, program, steps);
+}
+
 test "00E0 clears the screen" {
-    var machine: Machine = .init(0);
+    var machine: Machine = .init(0, .cosmac_vip);
     try machine.loadRom(&.{ 0x00, 0xE0 });
     machine.display[0] = true;
     machine.display[machine.display.len - 1] = true;
@@ -585,14 +647,14 @@ test "2NNN fails with the stack full and leaves the machine as it was" {
 }
 
 test "00EE fails with no subroutine to return from" {
-    var machine: Machine = .init(0);
+    var machine: Machine = .init(0, .cosmac_vip);
     try machine.loadRom(&.{ 0x00, 0xEE });
     try testing.expectError(error.StackUnderflow, machine.step());
     try testing.expectEqual(@as(u12, program_start), machine.pc);
 }
 
 test "0NNN reports a call into machine code" {
-    var machine: Machine = .init(0);
+    var machine: Machine = .init(0, .cosmac_vip);
     try machine.loadRom(&.{ 0x02, 0x34 });
     try testing.expectError(error.MachineCodeCall, machine.step());
 }
@@ -628,7 +690,7 @@ test "9XY0 skips the next instruction only if VX != VY" {
 }
 
 test "5XYN and 9XYN with N other than 0 are not instructions" {
-    var machine: Machine = .init(0);
+    var machine: Machine = .init(0, .cosmac_vip);
     try machine.loadRom(&.{ 0x5A, 0xB1, 0x9A, 0xB1 });
     try testing.expectError(error.InvalidOpcode, machine.step());
     machine.pc += 2;
@@ -712,7 +774,7 @@ test "8XYN with X = F keeps the flag in VF, not the result" {
 
 test "8XYN with N of 8-D or F is not an instruction" {
     for ([_]u8{ 0x8, 0x9, 0xA, 0xB, 0xC, 0xD, 0xF }) |n| {
-        var machine: Machine = .init(0);
+        var machine: Machine = .init(0, .cosmac_vip);
         try machine.loadRom(&.{ 0x80, 0x10 | n });
         try testing.expectError(error.InvalidOpcode, machine.step());
     }
@@ -728,7 +790,7 @@ test "CXNN sets VX to a byte from the seeded generator, masked with NN" {
 
 /// Like `pcAfter`, with keypad key `held` held down from the start.
 fn pcAfterHolding(program: []const u8, held: u4) !u12 {
-    var machine: Machine = .init(0);
+    var machine: Machine = .init(0, .cosmac_vip);
     try machine.loadRom(program);
     machine.setKey(held, true);
     for (0..program.len / 2) |_| try machine.step();
@@ -748,7 +810,7 @@ test "EXA1 skips the next instruction only if the key in VX is not held" {
 }
 
 test "EXNN and FXNN with an unknown NN are not instructions" {
-    var machine: Machine = .init(0);
+    var machine: Machine = .init(0, .cosmac_vip);
     try machine.loadRom(&.{ 0xE0, 0x00, 0xF0, 0x00 });
     try testing.expectError(error.InvalidOpcode, machine.step());
     machine.pc += 2;
@@ -768,7 +830,7 @@ test "FX15 and FX18 set the timers from VX, FX07 reads the delay timer" {
 }
 
 test "FX0A waits for a key to be pressed and released, then puts it in VX" {
-    var machine: Machine = .init(0);
+    var machine: Machine = .init(0, .cosmac_vip);
     try machine.loadRom(&.{ 0xF3, 0x0A });
 
     // No key: the instruction repeats.
@@ -829,7 +891,7 @@ test "FX55 stores V0 to VX at I and moves I past them" {
 }
 
 test "FX65 loads V0 to VX from I and moves I past them" {
-    var machine: Machine = .init(0);
+    var machine: Machine = .init(0, .cosmac_vip);
     try machine.loadRom(&.{
         0xA3, 0x00, // I = 0x300
         0xF2, 0x65, // load V0-V2
@@ -838,4 +900,82 @@ test "FX65 loads V0 to VX from I and moves I past them" {
     for (0..2) |_| try machine.step();
     try testing.expectEqualSlices(u8, &.{ 4, 5, 6, 0 }, machine.v[0..4]);
     try testing.expectEqual(@as(u16, 0x303), machine.i);
+}
+
+// The quirks, each tried with the setting on and off.
+
+test "vf_reset decides whether OR, AND and XOR clear VF" {
+    const program = [_]u8{
+        0x6F, 0x07, // VF = 7
+        0x80, 0x11, // V0 |= V1
+    };
+    try testing.expectEqual(@as(u8, 0), (try runWith(.cosmac_vip, &program, 2)).v[0xF]);
+    try testing.expectEqual(@as(u8, 7), (try runWith(.octo, &program, 2)).v[0xF]);
+}
+
+test "shift_reads_vy decides whether 8XY6 shifts VY or VX" {
+    const program = [_]u8{
+        0x60, 0x05, // V0 = 5
+        0x61, 0xFF, // V1 = 255
+        0x80, 0x16, // V0 = shifted right
+    };
+    const vip = try runWith(.cosmac_vip, &program, 3);
+    try testing.expectEqual(@as(u8, 0x7F), vip.v[0]);
+    const superchip = try runWith(.superchip, &program, 3);
+    try testing.expectEqual(@as(u8, 0x02), superchip.v[0]);
+    try testing.expectEqual(@as(u8, 1), superchip.v[0xF]);
+}
+
+test "memory_increments_i decides whether FX55 moves I" {
+    const program = [_]u8{
+        0xA3, 0x00, // I = 0x300
+        0xF2, 0x55, // store V0-V2
+    };
+    try testing.expectEqual(@as(u16, 0x303), (try runWith(.cosmac_vip, &program, 2)).i);
+    try testing.expectEqual(@as(u16, 0x300), (try runWith(.superchip, &program, 2)).i);
+}
+
+test "jump_with_vx decides whether BNNN adds V0 or VX" {
+    const program = [_]u8{
+        0x60, 0x10, // V0 = 0x10
+        0x62, 0x05, // V2 = 5
+        0xB2, 0x00, // BNNN with NNN = 0x200, or BXNN with X = 2
+    };
+    try testing.expectEqual(@as(u12, 0x210), (try runWith(.cosmac_vip, &program, 3)).pc);
+    try testing.expectEqual(@as(u12, 0x205), (try runWith(.superchip, &program, 3)).pc);
+}
+
+test "wrap_sprites decides whether a sprite past the corner comes back" {
+    const program = [_]u8{
+        0xA2, 0x08, // I = 0x208, the sprite below
+        0x60, 0x3E, // V0 = 62, two columns from the right edge
+        0x61, 0x1F, // V1 = 31, the last row
+        0xD0, 0x12, // draw 2 rows at (V0, V1)
+        0xC0, 0xC0, // the sprite: two rows of two pixels
+    };
+    const clipped = try runWith(.cosmac_vip, &program, 4);
+    try testing.expectEqual(@as(usize, 2), std.mem.countScalar(bool, &clipped.display, true));
+    const wrapped = try runWith(.octo, &program, 4);
+    try testing.expectEqual(@as(usize, 4), std.mem.countScalar(bool, &wrapped.display, true));
+    // The second row comes back at the top, in the same columns.
+    try testing.expect(wrapped.pixel(62, 0));
+    try testing.expect(wrapped.pixel(63, 0));
+}
+
+test "display_wait holds a second draw until the next frame" {
+    var machine: Machine = .init(0, .cosmac_vip);
+    try machine.loadRom(&sprite_test_program);
+    // Up to the first draw, at 0x208.
+    for (0..5) |_| try machine.step();
+    try testing.expectEqual(@as(u12, 0x20A), machine.pc);
+
+    // The second draw waits, however many steps run.
+    for (0..3) |_| try machine.step();
+    try testing.expectEqual(@as(u12, 0x20A), machine.pc);
+
+    // A new frame lets it through.
+    machine.tickTimers();
+    try machine.step();
+    try testing.expectEqual(@as(u12, 0x20C), machine.pc);
+    try testing.expect(std.mem.allEqual(bool, &machine.display, false));
 }

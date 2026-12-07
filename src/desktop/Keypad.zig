@@ -177,7 +177,7 @@ test "the first release switches the keypad to waiting for releases" {
 
 test "apply hands the held keys to the machine" {
     var keypad: Keypad = .{ .releases_reported = true };
-    var machine: chip8.Machine = .init(0);
+    var machine: chip8.Machine = .init(0, .cosmac_vip);
     keypad.press(0xA);
     keypad.apply(&machine);
     try testing.expect(machine.keys[0xA]);

@@ -6,6 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-07
+
+Programs now run with the behaviour of the interpreter they were written for.
+
+### Added
+
+- **Quirk profiles** - `--quirks vip|octo|schip` runs a ROM as the COSMAC VIP, Octo or SUPER-CHIP would; `vip` stays the default.
+
+### Changed
+
+- **COSMAC VIP display wait** - the default profile draws at most one sprite per frame, as the VIP did, which slows games that draw a lot; `--quirks octo` lifts the limit.
+- **Programs loaded in the browser** - files from disk run with Octo's behaviour, which most games in the CHIP-8 Archive expect.
+
+### Fixed
+
+- **Browser cartridges** - each game runs with the behaviour its CHIP-8 Archive entry declares, which gives Spacejam! its shaped tunnel and Outlaw its top wall.
+
 ## [0.5.2] - 2026-12-07
 
 ### Added

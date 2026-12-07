@@ -6,6 +6,7 @@
 const std = @import("std");
 
 pub const Machine = @import("Machine.zig");
+pub const Quirks = @import("quirks.zig").Quirks;
 pub const Instruction = @import("instruction.zig").Instruction;
 pub const font = @import("font.zig");
 

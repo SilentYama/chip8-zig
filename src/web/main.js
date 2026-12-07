@@ -38,23 +38,75 @@ const KEYPAD = [
 ];
 
 /**
+ * The quirk settings as the core packs them into one number, a bit each
+ * (see `Quirks` in src/core/quirks.zig, whose field order sets the bits).
+ */
+const QUIRK_BITS = {
+  vfReset: 1 << 0,
+  memoryIncrementsI: 1 << 1,
+  displayWait: 1 << 2,
+  wrapSprites: 1 << 3,
+  shiftReadsVy: 1 << 4,
+  jumpWithVx: 1 << 5,
+};
+
+/**
+ * The quirk bits for a program from the options of its CHIP-8 Archive entry,
+ * which name Octo's settings. An option the entry leaves out is false, Octo's
+ * default. Some of Octo's flags mean the opposite of the core's settings:
+ * `clipQuirks: true` cuts sprites off at the edges, `loadStoreQuirks: true`
+ * leaves I alone, and `shiftQuirks: true` shifts VX in place.
+ */
+function archiveQuirks(options = {}) {
+  let bits = 0;
+  if (options.logicQuirks) bits |= QUIRK_BITS.vfReset;
+  if (!options.loadStoreQuirks) bits |= QUIRK_BITS.memoryIncrementsI;
+  if (options.vBlankQuirks) bits |= QUIRK_BITS.displayWait;
+  if (!options.clipQuirks) bits |= QUIRK_BITS.wrapSprites;
+  if (!options.shiftQuirks) bits |= QUIRK_BITS.shiftReadsVy;
+  if (options.jumpQuirks) bits |= QUIRK_BITS.jumpWithVx;
+  return bits;
+}
+
+/**
+ * Octo's defaults, for files loaded from disk: most programs of the CHIP-8
+ * Archive, where the page sends people for more games, expect them.
+ */
+const OCTO_QUIRKS = archiveQuirks();
+
+/**
  * The cartridges on the page: CC0 games from the CHIP-8 Archive, copied into
  * cartridges/ (see the README there). `speed` is the instructions per frame
  * the archive recommends for each; `keys` names the keyboard keys the game
  * reads, as found in the ROM itself, with W A S D for keypad 5 7 8 9 and E
- * for 6, the layout these Octo games are made for.
+ * for 6, the layout these Octo games are made for. `archive` holds the quirk
+ * options of the game's archive entry that differ from Octo's defaults.
  */
 const CARTRIDGES = [
-  { file: "br8kout.ch8", title: "Br8kout", authors: "SharpenedSpoon", speed: 7, keys: "A and D move the paddle." },
-  { file: "superpong.ch8", title: "Super Pong", authors: "offstatic", speed: 30, keys: "W A S D move, E is the action key." },
-  { file: "flightrunner.ch8", title: "Flight Runner", authors: "TodPunk", speed: 15, keys: "W A S D steer." },
-  { file: "dinorun.ch8", title: "Dino Run", authors: "Andrezinrc", speed: 15, keys: "W jumps." },
-  { file: "snek.ch8", title: "Snek", authors: "JohnEarnest", speed: 1000, keys: "W A S D steer the snake." },
-  { file: "spacejam.ch8", title: "Spacejam!", authors: "WilliamDonnelly", speed: 100, keys: "Any key starts, then W A S D fly the ship." },
-  { file: "piper.ch8", title: "Piper", authors: "Aeris, JordanMecom, LillianWang", speed: 200, keys: "Any key starts, then W A S D move and E is the action key." },
-  { file: "outlaw.ch8", title: "Outlaw", authors: "JohnEarnest", speed: 15, keys: "W A S D move, E fires." },
+  { file: "br8kout.ch8", title: "Br8kout", authors: "SharpenedSpoon", speed: 7, keys: "A and D move the paddle.", archive: {} },
+  { file: "superpong.ch8", title: "Super Pong", authors: "offstatic", speed: 30, keys: "W A S D move, E is the action key.", archive: {} },
+  { file: "flightrunner.ch8", title: "Flight Runner", authors: "TodPunk", speed: 15, keys: "W A S D steer.", archive: {} },
+  {
+    file: "dinorun.ch8",
+    title: "Dino Run",
+    authors: "Andrezinrc",
+    speed: 15,
+    keys: "W jumps.",
+    archive: { logicQuirks: true, clipQuirks: true, vBlankQuirks: true },
+  },
+  { file: "snek.ch8", title: "Snek", authors: "JohnEarnest", speed: 1000, keys: "W A S D steer the snake.", archive: {} },
+  { file: "spacejam.ch8", title: "Spacejam!", authors: "WilliamDonnelly", speed: 100, keys: "Any key starts, then W A S D fly the ship.", archive: {} },
+  {
+    file: "piper.ch8",
+    title: "Piper",
+    authors: "Aeris, JordanMecom, LillianWang",
+    speed: 200,
+    keys: "Any key starts, then W A S D move and E is the action key.",
+    archive: {},
+  },
+  { file: "outlaw.ch8", title: "Outlaw", authors: "JohnEarnest", speed: 15, keys: "W A S D move, E fires.", archive: {} },
   // The archive recommends 1000, at which the bullets are hard to follow.
-  { file: "danm8ku.ch8", title: "Danm8ku", authors: "buffi", speed: 500, keys: "Any key starts, then W A S D dodge the bullets." },
+  { file: "danm8ku.ch8", title: "Danm8ku", authors: "buffi", speed: 500, keys: "Any key starts, then W A S D dodge the bullets.", archive: {} },
 ];
 
 /** Shell colours for the cartridges, taken in turn: the mockup's palette. */
@@ -310,7 +362,8 @@ function loadProgram(name, bytes, cartridge = null) {
   }
   new Uint8Array(chip8.memory.buffer, chip8.romBuffer(), capacity).set(bytes);
   const seed = crypto.getRandomValues(new Uint32Array(1))[0];
-  chip8.load(bytes.length, seed);
+  const quirks = cartridge ? archiveQuirks(cartridge.archive) : OCTO_QUIRKS;
+  chip8.load(bytes.length, seed, quirks);
   // Keys held now stay held in the new machine.
   for (const [key, button] of keyButtons) chip8.setKey(key, button.hasAttribute("data-held"));
 

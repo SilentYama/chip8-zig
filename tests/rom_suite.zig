@@ -33,14 +33,18 @@ const frames = 600;
 const rom_dir = "roms/test-suite/";
 const screen_dir = "tests/screens/";
 
-/// One ROM of the suite.
+/// One run of a ROM of the suite.
 const Case = struct {
-    /// The ROM file name without `.ch8`, which is also the reference's name
-    /// without `.txt`.
+    /// The ROM file name without `.ch8`, and the reference's name without
+    /// `.txt` unless `screen` names another.
     name: []const u8,
+    /// The reference's name without `.txt`, for a ROM run more than once.
+    screen: ?[]const u8 = null,
     /// Stored at 0x1FF before the ROM starts. The suite's ROMs with a menu
     /// read the choice from there, if it is set, and skip the menu.
     menu_choice: ?u8 = null,
+    /// The interpreter to behave like.
+    quirks: chip8.Quirks = .cosmac_vip,
 };
 
 test "1-chip8-logo" {
@@ -59,10 +63,11 @@ test "4-flags" {
     try check(.{ .name = "4-flags" });
 }
 
-test "5-quirks" {
-    // TODO: regenerate this reference once DXYN waits for the display interrupt; until then it shows DISP.WAIT failing.
-    // Choice 1 is the CHIP-8 platform, the COSMAC VIP's behaviour.
-    try check(.{ .name = "5-quirks", .menu_choice = 1 });
+// The quirks test on the CHIP-8 platform, choice 1 of its menu. Its SUPER-CHIP
+// and XO-CHIP platforms, choices 2 and 3, start by switching the screen to
+// 128x64 with 00FF, a SUPER-CHIP instruction the core does not run.
+test "5-quirks on CHIP-8" {
+    try check(.{ .name = "5-quirks", .screen = "5-quirks-chip8", .menu_choice = 1, .quirks = .cosmac_vip });
 }
 
 /// Runs the ROM of `case` for `frames` frames, then compares its screen with
@@ -81,7 +86,7 @@ fn check(case: Case) !void {
     };
     defer gpa.free(rom);
 
-    var machine: Machine = .init(0);
+    var machine: Machine = .init(0, case.quirks);
     try machine.loadRom(rom);
     if (case.menu_choice) |choice| machine.memory[0x1FF] = choice;
     for (0..frames) |_| {
@@ -93,7 +98,7 @@ fn check(case: Case) !void {
     }
     const actual = screenText(&machine);
 
-    const screen_path = try std.fmt.bufPrint(&path_buffer, screen_dir ++ "{s}.txt", .{case.name});
+    const screen_path = try std.fmt.bufPrint(&path_buffer, screen_dir ++ "{s}.txt", .{case.screen orelse case.name});
     if (options.update_screens) {
         try cwd.writeFile(io, .{ .sub_path = screen_path, .data = &actual });
         return;

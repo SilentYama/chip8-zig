@@ -1,6 +1,6 @@
 //! Desktop entry point: `chip8 <rom>` runs a ROM in the terminal UI,
 //! `chip8 --headless <rom>` runs it without one and prints the final screen
-//! as text.
+//! as text. `--quirks` picks the interpreter the ROM was written for.
 
 const std = @import("std");
 const Io = std.Io;
@@ -25,9 +25,19 @@ pub fn main(init: std.process.Init) !void {
     const args = try init.minimal.args.toSlice(arena);
     var rom_path: ?[]const u8 = null;
     var run_headless = false;
-    for (args[1..]) |arg| {
+    // The original interpreter's behaviour unless told otherwise: what most
+    // classic programs, and the ones found without a note on their target,
+    // were written for.
+    var quirks: chip8.Quirks = .cosmac_vip;
+    var index: usize = 1;
+    while (index < args.len) : (index += 1) {
+        const arg = args[index];
         if (std.mem.eql(u8, arg, "--headless")) {
             run_headless = true;
+        } else if (std.mem.eql(u8, arg, "--quirks")) {
+            index += 1;
+            if (index == args.len) exitWithUsage(args[0]);
+            quirks = profileNamed(args[index]) orelse exitWithUsage(args[0]);
         } else if (rom_path == null and !std.mem.startsWith(u8, arg, "-")) {
             rom_path = arg;
         } else {
@@ -47,7 +57,7 @@ pub fn main(init: std.process.Init) !void {
     var seed: u64 = undefined;
     io.random(std.mem.asBytes(&seed));
 
-    var machine: Machine = .init(seed);
+    var machine: Machine = .init(seed, quirks);
     try machine.loadRom(rom);
 
     if (run_headless) {
@@ -57,8 +67,22 @@ pub fn main(init: std.process.Init) !void {
     }
 }
 
+/// The quirk profile a `--quirks` value names, or null for an unknown name.
+fn profileNamed(name: []const u8) ?chip8.Quirks {
+    if (std.mem.eql(u8, name, "vip")) return .cosmac_vip;
+    if (std.mem.eql(u8, name, "octo")) return .octo;
+    if (std.mem.eql(u8, name, "schip")) return .superchip;
+    return null;
+}
+
 fn exitWithUsage(program: []const u8) noreturn {
-    std.debug.print("usage: {s} [--headless] <rom.ch8>\n", .{program});
+    std.debug.print(
+        \\usage: {s} [--headless] [--quirks vip|octo|schip] <rom.ch8>
+        \\  --quirks  the interpreter the ROM was written for: the COSMAC VIP (the
+        \\            default), Octo, which most programs of the last decade
+        \\            expect, or SUPER-CHIP
+        \\
+    , .{program});
     std.process.exit(2);
 }
 

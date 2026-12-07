@@ -11,7 +11,7 @@ const chip8 = @import("chip8");
 const Machine = chip8.Machine;
 
 /// The machine the page shows. `load` replaces it with a fresh one.
-var machine: Machine = .init(0);
+var machine: Machine = .init(0, .cosmac_vip);
 
 /// Where JavaScript writes a ROM's bytes before calling `load`.
 var rom_buffer: [Machine.max_rom_size]u8 = undefined;
@@ -37,11 +37,13 @@ export fn romBufferSize() u32 {
 }
 
 /// Starts a fresh machine with the first `length` bytes of the ROM buffer as
-/// its program and `seed` for its random number generator. Returns false if
-/// `length` is larger than the buffer.
-export fn load(length: u32, seed: u32) bool {
+/// its program, `seed` for its random number generator and `quirks` for the
+/// behaviours that differ between interpreters, packed one bit per setting as
+/// `chip8.Quirks` lays them out (bit 0 vf_reset, up to bit 5 jump_with_vx).
+/// Returns false if `length` is larger than the buffer.
+export fn load(length: u32, seed: u32, quirks: u32) bool {
     if (length > rom_buffer.len) return false;
-    machine = .init(seed);
+    machine = .init(seed, .fromBits(@truncate(quirks)));
     // Cannot fail: `length` fits in the program area, checked above.
     machine.loadRom(rom_buffer[0..length]) catch unreachable;
     return true;
