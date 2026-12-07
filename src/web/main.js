@@ -736,7 +736,7 @@ let restartAfterMachine = false;
  */
 function wireMachine() {
   profileBits = PROFILES.map((_, index) => chip8.profileQuirks(index));
-  PROFILES.forEach(({ name }, index) => behaviourSelect.add(new Option(name, String(index))));
+  for (const [index, { name }] of PROFILES.entries()) behaviourSelect.add(new Option(name, String(index)));
   behaviourSelect.add(new Option("Custom", "custom"));
   for (const [quirk, text] of Object.entries(QUIRK_LABELS)) {
     const label = document.createElement("label");
@@ -835,7 +835,7 @@ function buildMenuShelves() {
     const list = document.createElement("div");
     list.className = "menu-cartridges";
     list.id = `menu-list-${key}`;
-    cartridges.forEach((cartridge, index) => list.append(menuRow(cartridge, index)));
+    for (const [index, cartridge] of cartridges.entries()) list.append(menuRow(cartridge, index));
 
     const part = { key, toggle, list };
     toggle.addEventListener("click", () => setShelfOpen(part, toggle.getAttribute("aria-expanded") !== "true"));

@@ -1,5 +1,6 @@
-# Editor settings for the files zig fmt does not format (Markdown, JSON, .gitignore).
-# The .zig and .zon files follow zig fmt, which writes the same: 4 spaces, LF, final newline.
+# Editor settings for the files no formatter rewrites (Markdown, the page's index.html, .gitignore).
+# The .zig and .zon files follow zig fmt, and the page's JavaScript, CSS and JSON Biome
+# (biome.jsonc), which write the same: 4 spaces (2 for JSON), LF, final newline.
 root = true
 
 [*]

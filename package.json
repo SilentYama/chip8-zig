@@ -1,0 +1,13 @@
+{
+  "name": "chip8-zig",
+  "private": true,
+  "description": "Tools for the browser page: Biome formats and lints its JavaScript, CSS and JSON. The emulator itself builds with Zig alone.",
+  "license": "MIT",
+  "scripts": {
+    "lint": "biome check",
+    "format": "biome check --write"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.10"
+  }
+}

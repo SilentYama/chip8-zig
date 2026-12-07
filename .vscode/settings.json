@@ -2,5 +2,29 @@
   // The "Debug test" link the Zig extension shows above each `test` block uses
   // this debugger. The extension defaults to LLDB; the Visual Studio debugger
   // from the C/C++ extension reads the PDB files Zig produces on Windows.
-  "zig.debugAdapter": "cppvsdbg"
+  "zig.debugAdapter": "cppvsdbg",
+
+  // Biome formats the page's JavaScript, CSS and JSON on save (biome.jsonc).
+  // It is the formatter for those languages only: the Zig extension keeps
+  // formatting the .zig files with zig fmt.
+  "editor.formatOnSave": true,
+  "[javascript]": {
+    "editor.defaultFormatter": "biomejs.biome"
+  },
+  "[css]": {
+    "editor.defaultFormatter": "biomejs.biome"
+  },
+  "[json]": {
+    "editor.defaultFormatter": "biomejs.biome"
+  },
+  "[jsonc]": {
+    "editor.defaultFormatter": "biomejs.biome"
+  },
+  // The user settings run the generic organize-imports action, which would
+  // also run the TypeScript service's own sort; "never" on it still lets
+  // Biome's own kind through.
+  "editor.codeActionsOnSave": {
+    "source.organizeImports": "never",
+    "source.organizeImports.biome": "explicit"
+  }
 }

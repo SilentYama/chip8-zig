@@ -3,6 +3,8 @@
 zig-out/
 # Dependencies unpacked by the build; build.zig.zon pins them by hash
 zig-pkg/
+# Biome, the page's formatter, installed by npm; package-lock.json pins it
+node_modules/
 
 # ROMs: third-party files under their own licenses, kept locally only
 roms/

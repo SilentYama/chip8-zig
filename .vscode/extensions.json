@@ -1,5 +1,6 @@
 {
   // Extensions VS Code suggests when this folder is opened: Zig language
-  // support, and the C/C++ extension for its Windows debugger.
-  "recommendations": ["ziglang.vscode-zig", "ms-vscode.cpptools"]
+  // support, the C/C++ extension for its Windows debugger, and Biome for the
+  // browser page's JavaScript, CSS and JSON.
+  "recommendations": ["ziglang.vscode-zig", "ms-vscode.cpptools", "biomejs.biome"]
 }

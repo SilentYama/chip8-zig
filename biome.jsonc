@@ -1,0 +1,42 @@
+// Biome formats and lints the browser page's code (npm run lint, npm run
+// format); zig fmt formats the Zig files. Linting uses Biome's recommended
+// rules, its default, but for the one turned off below.
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.10/schema.json",
+  // Skip what git ignores (Zig's build output and cache, node_modules).
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
+  "files": {
+    // Code, JSON and CSS only: Biome also formats Markdown and YAML, and would
+    // rewrite the docs and the changelog, which are written by hand. The
+    // page's index.html stays out too, as Biome's HTML support is still new.
+    "includes": ["**/*.js", "**/*.json", "**/*.css"]
+  },
+  // Four spaces and 120 columns, as zig fmt indents the Zig files
+  // (.editorconfig matches).
+  "formatter": {
+    "indentStyle": "space",
+    "indentWidth": 4,
+    "lineWidth": 120
+  },
+  // JSON keeps two spaces: npm rewrites package.json with two.
+  "json": {
+    "formatter": {
+      "indentWidth": 2
+    }
+  },
+  "linter": {
+    "rules": {
+      "style": {
+        // It compares selectors by their last element alone, so it takes rules
+        // for different parts of the page (.grill span, .swatches span) and
+        // states that never meet (:active:not(:disabled), :disabled) for rules
+        // fighting over one element: all of its findings here were of that kind.
+        "noDescendingSpecificity": "off"
+      }
+    }
+  }
+}

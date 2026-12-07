@@ -10,6 +10,7 @@ The open work is in `ROADMAP.md`.
 - `zig build`, `zig build run -- <rom>`, `zig build test`; `zig fmt --check src tests build.zig build.zig.zon` must pass.
 - `zig build check` only type-checks, without emitting a binary; ZLS runs it on every save to show compiler errors in the editor, so keep every compiled artifact under it.
 - `.vscode/` holds the build tasks, an F5 debug configuration and the test debugger setting; on Windows the Visual Studio debugger (`cppvsdbg`) reads the PDB files Zig emits.
+- Biome formats and lints the page's JavaScript, CSS and JSON (`biome.jsonc`): 4 spaces, JSON 2, 120 columns, with Markdown, YAML and `index.html` left out. `npm run lint` checks and `npm run format` fixes; npm is there for Biome alone, as the emulator builds with Zig. VS Code formats on save with Biome for those languages only, so the .zig files keep zig fmt.
 
 ## Architecture
 

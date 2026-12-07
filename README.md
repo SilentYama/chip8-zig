@@ -29,6 +29,8 @@ zig build test                     # runs the unit tests and the test ROM suite
 zig build web                      # builds the browser page into zig-out/web
 ```
 
+The browser page's JavaScript and CSS are checked with [Biome](https://biomejs.dev): `npm install` once, then `npm run lint`, or `npm run format` to fix what it finds.
+
 ## Playing in the terminal
 
 `chip8 path/to/rom.ch8` plays the ROM in the terminal you run it from: it needs 66x20 cells and true colour, and 130x36 cells for SUPER-CHIP's hires mode; with that much room it draws every screen twice as large.
