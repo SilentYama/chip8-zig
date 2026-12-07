@@ -5,11 +5,17 @@
 
 const std = @import("std");
 
+/// The machine: memory, registers, timers and keys, running one instruction per `step`.
 pub const Machine = @import("Machine.zig");
+/// The screen the machine draws on, read by the frontends through `Machine.display`.
 pub const Display = @import("Display.zig");
+/// The behaviour that differs between interpreters, with a profile for each.
 pub const Quirks = @import("quirks.zig").Quirks;
+/// An instruction word and its fields, as the machine decodes it.
 pub const Instruction = @import("instruction.zig").Instruction;
+/// The platforms an instruction belongs to: CHIP-8, SUPER-CHIP and XO-CHIP.
 pub const Platform = @import("instruction.zig").Platform;
+/// The built-in fonts, small and big, and where the machine keeps them.
 pub const font = @import("font.zig");
 
 test {

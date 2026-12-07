@@ -9,6 +9,7 @@
 //! 64x32 lores picture, in 64x16 cells, when the screen fits it.
 
 const std = @import("std");
+const builtin = @import("builtin");
 const Io = std.Io;
 const Allocator = std.mem.Allocator;
 const chip8 = @import("chip8");
@@ -36,6 +37,17 @@ const frame_duration: Io.Duration = .fromNanoseconds(std.time.ns_per_s / 60);
 /// How far behind schedule the frame loop may fall before it stops catching
 /// up and restarts its schedule from the current time.
 const max_lag: Io.Duration = .fromMilliseconds(250);
+
+/// Turn the terminal's focus reports on and off (mode 1004): while they are
+/// on, it sends ESC [ I when its window gains the keyboard and ESC [ O when
+/// it loses it, which libvaxis delivers as `focus_in` and `focus_out`.
+const focus_reports_on = "\x1b[?1004h";
+const focus_reports_off = "\x1b[?1004l";
+
+/// Whether the UI asks for focus reports itself. The Windows console sends
+/// focus events without being asked; other terminals only once asked, and
+/// libvaxis asks only together with mouse reports, which this UI leaves off.
+const asks_focus_reports = builtin.os.tag != .windows;
 
 /// The range of the speed setting, in instructions per frame.
 const min_speed = 1;
@@ -127,6 +139,17 @@ pub fn run(io: Io, gpa: Allocator, environ_map: *std.process.Environ.Map, machin
     defer loop.stop();
 
     try vx.enterAltScreen(writer);
+    // Focus reports let the keypad let go of its keys when another window
+    // takes the keyboard: the releases of keys held then never come here.
+    if (asks_focus_reports) {
+        try writer.writeAll(focus_reports_on);
+        try writer.flush();
+    }
+    // Runs before `vx.deinit`, so the shell gets no reports after exit.
+    defer if (asks_focus_reports) {
+        writer.writeAll(focus_reports_off) catch {};
+        writer.flush() catch {};
+    };
     try vx.queryTerminal(writer, .fromSeconds(1));
     // Size the screen now: on Windows no resize event arrives at startup.
     try vx.resize(gpa, writer, try tty.getWinsize());

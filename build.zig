@@ -3,10 +3,13 @@
 //! `zig build` compiles the desktop frontend into `zig-out/bin`, with its
 //! license and third-party notices in `zig-out/share/doc/chip8`,
 //! `zig build run -- <rom>` builds and runs it on a ROM,
-//! `zig build test` runs the unit tests and the test ROM suite.
+//! `zig build web` builds the browser page into `zig-out/web`,
+//! `zig build test` runs the unit tests and the test ROM suite, and
+//! `zig build check` only checks that the code compiles, for the editor.
 
 const std = @import("std");
 
+/// Declares the steps listed above; `zig build` runs the ones asked for.
 pub fn build(b: *std.Build) void {
     // `-Dtarget=...` and `-Doptimize=...` on the command line; without them the
     // build targets the host machine in Debug mode, with all safety checks on.

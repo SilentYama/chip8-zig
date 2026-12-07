@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.11.5] - 2026-12-07
+
+### Fixed
+
+- **Keys after switching window** - in a terminal on Linux or macOS, a key held down while another window takes the keyboard no longer stays held after coming back.
+- **Programs too large** - a file from disk too large for the machine no longer changes the speed of the program that keeps running.
+
 ## [0.11.4] - 2026-12-07
 
 ### Added

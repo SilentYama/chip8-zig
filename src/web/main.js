@@ -509,9 +509,9 @@ async function insertCartridge(cartridge) {
         setStatus(`${cartridge.title} did not load (${error.message}).`);
         return;
     }
+    if (!loadProgram(cartridge.title, bytes, cartridge)) return;
     speed = cartridge.speed;
     showSpeed();
-    loadProgram(cartridge.title, bytes, cartridge);
     // On a narrow screen the console may be scrolled away above the cartridges.
     const smooth = !matchMedia("(prefers-reduced-motion: reduce)").matches;
     consoleElement.scrollIntoView({ block: "nearest", behavior: smooth ? "smooth" : "auto" });
@@ -658,10 +658,13 @@ async function loadChosenFile(input) {
     if (!file) return;
     startAudio();
     // A cartridge's recommended speed belongs to that game, so a file from
-    // disk starts again from the default.
-    speed = DEFAULT_SPEED;
-    showSpeed();
-    loadProgram(file.name, new Uint8Array(await file.arrayBuffer()));
+    // disk starts again from the default. A file refused as too large leaves
+    // the running program at its own speed. The program has not run yet: its
+    // first frame comes with the next animation frame.
+    if (loadProgram(file.name, new Uint8Array(await file.arrayBuffer()))) {
+        speed = DEFAULT_SPEED;
+        showSpeed();
+    }
     // Let the same file be chosen again later.
     input.value = "";
 }
@@ -718,12 +721,14 @@ function wireControls() {
  * CARTRIDGES it came from, or null for a file loaded from disk. The program
  * runs with the machine settings saved for it in the Machine panel, and
  * otherwise with its archive entry's, or Octo's for a file from disk.
+ * Returns false, with the program in the slot left running, for one too
+ * large for the machine's memory.
  */
 function loadProgram(name, bytes, cartridge = null) {
     const capacity = chip8.romBufferSize();
     if (bytes.length > capacity) {
         setStatus(`${name} is ${bytes.length} bytes, more than the ${capacity} bytes a program can have.`);
-        return;
+        return false;
     }
     const id = programId(bytes);
     const settings = loadMachineSettings(id);
@@ -751,6 +756,7 @@ function loadProgram(name, bytes, cartridge = null) {
     resetButton.disabled = false;
     setRunning(true);
     focusScreen();
+    return true;
 }
 
 /**

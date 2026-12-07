@@ -77,6 +77,7 @@ pub const StepError = error{
     Exited,
 };
 
+/// What `loadRom` can fail with; the machine is left as it was.
 pub const LoadError = error{
     /// The ROM is larger than the memory after `program_start`.
     RomTooLarge,

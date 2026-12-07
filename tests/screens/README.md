@@ -1,6 +1,6 @@
 # Reference screens
 
-Each `.txt` file here is the screen a ROM of [Timendus' CHIP-8 test suite](https://github.com/Timendus/chip8-test-suite) ends on in this emulator, one character per pixel: `#` for a lit pixel, `.` for a dark one.
+Each `.txt` file here is the screen a ROM of [Timendus' CHIP-8 test suite](https://github.com/Timendus/chip8-test-suite) ends on in this emulator, one character per pixel: `#` for a lit pixel, `.` for a dark one, and for XO-CHIP's other two colours `+`, a pixel lit on the second plane alone, and `@`, one lit on both.
 `zig build test` compares the final screens with these files, and `zig build test -Dupdate-screens` rewrites them.
 
 ## License

@@ -12,13 +12,15 @@ const Quirks = @import("quirks.zig").Quirks;
 
 const Display = @This();
 
-/// The screen in hires pixels, SUPER-CHIP's 128x64: the size of each plane.
-/// CHIP-8's 64x32 lores picture fills it too, each of its pixels a 2x2 block.
+/// The screen's width in hires pixels, SUPER-CHIP's 128: the width of each
+/// plane. CHIP-8's lores picture fills it too, each of its pixels a 2x2 block.
 pub const hires_width = 128;
+/// The screen's height in hires pixels, SUPER-CHIP's 64: the height of each plane.
 pub const hires_height = 64;
 
-/// The lores picture, CHIP-8's own resolution.
+/// The width of the lores picture, CHIP-8's own 64.
 pub const lores_width = 64;
+/// The height of the lores picture, CHIP-8's own 32.
 pub const lores_height = 32;
 
 /// The most sprite bytes a draw reads: a 16x16 sprite, 32 bytes, for each of

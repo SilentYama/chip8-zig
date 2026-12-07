@@ -17,6 +17,7 @@ const Machine = chip8.Machine;
 /// with raw input and no cursor.
 pub const panic = vaxis.Panic;
 
+/// Reads the options and the ROM, then runs it in the terminal UI or headless.
 pub fn main(init: std.process.Init) !void {
     // The arena lives as long as the process and is freed on exit, so nothing
     // read here needs a matching `free`.
