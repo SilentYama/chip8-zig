@@ -391,6 +391,21 @@ h1 {
   justify-content: center;
 }
 
+/* On a tablet held upright the screen and the keypad both give up some
+   width, so the keypad stays beside the screen instead of dropping under
+   it: down to a page about 736px wide, just under an upright iPad mini's
+   744. Narrower, the screen beside the keypad would come out smaller than
+   above it, so the keypad goes under the screen. */
+@media (max-width: 900px) {
+  .bezel {
+    flex-basis: 380px;
+  }
+
+  .keypad-area {
+    flex-basis: 224px;
+  }
+}
+
 .console-label {
   color: var(--ink);
   font-family: var(--pixel-font);

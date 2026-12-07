@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-07
+
+### Changed
+
+- **Console on a tablet** - held upright, a tablet shows the keypad beside the screen instead of under it, so the whole console fits in the top half of the page.
+
 ## [0.10.2] - 2026-12-07
 
 ### Added
