@@ -7,8 +7,8 @@
 //! A terminal cell is about twice as tall as it is wide, so each cell shows
 //! two pixels stacked: the upper half block "▀", coloured with the top pixel
 //! as its foreground and the bottom pixel as its background. The 128x64
-//! screen takes 128x32 cells; a terminal too small for that still shows the
-//! 64x32 lores picture, in 64x16 cells, when the screen fits it.
+//! screen takes 128x32 cells; a terminal too small for that shows it at half
+//! size, in 64x16 cells, which loses nothing of a lores picture.
 
 const std = @import("std");
 const builtin = @import("builtin");
@@ -72,9 +72,11 @@ const palette = [4]vaxis.Color{
 const status_rows = 2;
 
 /// How large the screen is drawn. `large` draws every hires pixel, in 128x32
-/// cells; `small` draws the 64x32 lores picture, in 64x16 cells, for a
-/// terminal too small for `large`. A lores program in a large terminal is
-/// drawn `large`, its pixels doubled, so the size says nothing of the mode.
+/// cells; `small` draws 64x32 pixels, in 64x16 cells, for a terminal too
+/// small for `large`: the lores picture as it is, and a hires one at half
+/// size, each 2x2 block of its pixels as one (`blockColor`). A lores program
+/// in a large terminal is drawn `large`, its pixels doubled, so the size
+/// says nothing of the mode.
 const Size = enum {
     large,
     small,
@@ -95,12 +97,12 @@ const Size = enum {
         };
     }
 
-    /// Hires pixels per side of a pixel drawn: in `small` a pixel is a lores
-    /// one, which covers a 2x2 block and is read from its top left pixel.
-    fn scale(size: Size) usize {
+    /// The colour of the pixel drawn at column `x`, row `y`: in `large` the
+    /// hires pixel there, in `small` the 2x2 block of them it stands for.
+    fn colorAt(size: Size, display: *const Display, x: usize, y: usize) u2 {
         return switch (size) {
-            .large => 1,
-            .small => 2,
+            .large => display.color(x, y),
+            .small => blockColor(display, 2 * x, 2 * y),
         };
     }
 
@@ -390,21 +392,17 @@ const Ui = struct {
 
     /// Draws the picker or the program's screen inside the console's frame,
     /// with the status lines under it, centred in `win`, the window of the
-    /// whole terminal: `large` if there is room, otherwise `small`, which a
-    /// program's screen takes only when it fits lores.
+    /// whole terminal: `large` if there is room, otherwise `small`.
     fn draw(self: *Ui, win: vaxis.Window) void {
         win.clear();
 
         const picking = self.showing == .picker;
-        const fits_small = picking or self.machine.display.fitsLores();
         const size: Size = if (Size.large.fits(win))
             .large
-        else if (fits_small and Size.small.fits(win))
+        else if (Size.small.fits(win))
             .small
         else {
-            // Ask for the room the smallest picture that shows everything needs.
-            const needed: Size = if (fits_small) .small else .large;
-            const text = self.format("Enlarge the terminal to at least {d}x{d} cells.", .{ needed.layoutWidth(), needed.layoutHeight() });
+            const text = self.format("Enlarge the terminal to at least {d}x{d} cells.", .{ Size.small.layoutWidth(), Size.small.layoutHeight() });
             _ = win.printSegment(.{ .text = text }, .{ .wrap = .word });
             return;
         };
@@ -434,6 +432,15 @@ const Ui = struct {
         }
 
         drawScreen(inside, &self.machine.display, size, self.colors, self.monochrome);
+        if (size == .small and !self.machine.display.fitsLores()) {
+            // A hires picture at half size: say so on the frame's bottom edge.
+            const note = " Half size: enlarge the terminal to 130x36 for every pixel ";
+            _ = win.printSegment(.{ .text = note }, .{
+                .row_offset = top + size.rows() + 1,
+                .col_offset = left + (layout_width - @as(u16, note.len)) / 2,
+                .wrap = .none,
+            });
+        }
         const leave = if (self.has_picker) "Esc back" else "Esc to quit";
         if (self.stopped) |err| {
             // The reason can be longer than a line, so it may take both.
@@ -492,11 +499,10 @@ fn pickerMove(key: vaxis.Key) ?Picker.Move {
 /// `colors`, indexed by `Display.color`. A `monochrome` terminal shows the
 /// lit pixels, whatever their colour, as blocks in its own text colour.
 fn drawScreen(win: vaxis.Window, display: *const Display, size: Size, colors: [4]vaxis.Color, monochrome: bool) void {
-    const scale = size.scale();
     for (0..size.rows()) |row| {
         for (0..size.columns()) |column| {
-            const top = display.color(column * scale, 2 * row * scale);
-            const bottom = display.color(column * scale, (2 * row + 1) * scale);
+            const top = size.colorAt(display, column, 2 * row);
+            const bottom = size.colorAt(display, column, 2 * row + 1);
             win.writeCell(@intCast(column), @intCast(row), if (monochrome) .{
                 .char = .{ .grapheme = block(top != 0, bottom != 0), .width = 1 },
             } else .{
@@ -505,6 +511,53 @@ fn drawScreen(win: vaxis.Window, display: *const Display, size: Size, colors: [4
             });
         }
     }
+}
+
+/// The colour that stands for the 2x2 block of hires pixels whose top left
+/// pixel is at column `x`, row `y`: the most frequent colour among its lit
+/// pixels, the later one on a tie, or the background when none is lit. A
+/// lores picture's blocks are of one colour each and show as they are; a
+/// hires one loses detail but no line, however thin.
+fn blockColor(display: *const Display, x: usize, y: usize) u2 {
+    var counts: [4]u8 = @splat(0);
+    for (0..2) |dy| {
+        for (0..2) |dx| counts[display.color(x + dx, y + dy)] += 1;
+    }
+    var result: u2 = 0;
+    var most: u8 = 0;
+    for (1..4) |color| {
+        if (counts[color] != 0 and counts[color] >= most) {
+            result = @intCast(color);
+            most = counts[color];
+        }
+    }
+    return result;
+}
+
+test blockColor {
+    var display: Display = .{};
+    // Lights the hires pixel at `x`, `y` in `color`.
+    const paint = struct {
+        fn paint(screen: *Display, x: usize, y: usize, color: u2) void {
+            const index = y * Display.hires_width + x;
+            screen.planes[0][index] = color & 1 != 0;
+            screen.planes[1][index] = color & 2 != 0;
+        }
+    }.paint;
+    try std.testing.expectEqual(@as(u2, 0), blockColor(&display, 0, 0));
+    // One lit pixel of four keeps the block lit.
+    paint(&display, 1, 1, 1);
+    try std.testing.expectEqual(@as(u2, 1), blockColor(&display, 0, 0));
+    // The most frequent of the lit colours wins, the later one on a tie.
+    paint(&display, 0, 0, 2);
+    try std.testing.expectEqual(@as(u2, 2), blockColor(&display, 0, 0));
+    paint(&display, 1, 0, 1);
+    try std.testing.expectEqual(@as(u2, 1), blockColor(&display, 0, 0));
+    // A block of one colour, as lores draws them, keeps it.
+    for (0..2) |dy| {
+        for (0..2) |dx| paint(&display, 2 + dx, dy, 3);
+    }
+    try std.testing.expectEqual(@as(u2, 3), blockColor(&display, 2, 0));
 }
 
 /// The character for a cell whose upper pixel is lit if `top` and lower

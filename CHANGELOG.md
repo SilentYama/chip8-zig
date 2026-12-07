@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.12.3] - 2026-12-07
+
+### Changed
+
+- **Hires in a small terminal** - a SUPER-CHIP or XO-CHIP game in hires plays in a terminal smaller than 130x36 too, at half size with a note on the frame, instead of asking for a larger terminal.
+
 ## [0.12.2] - 2026-12-07
 
 ### Fixed

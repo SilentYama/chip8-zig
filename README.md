@@ -37,7 +37,7 @@ The browser page's JavaScript and CSS are checked with [Biome](https://biomejs.d
 `chip8` on its own offers the eighteen games of the browser page, as cartridges on a page per platform: the arrows choose one, moving on to the next page past the edge of one, Tab turns to the next platform, and Enter plays the game with the speed and quirks of its CHIP-8 Archive entry and, on XO-CHIP, in its colours.
 `Esc` comes back to the cartridges, and `Esc` there quits.
 `chip8 path/to/rom.ch8` plays a ROM of your own instead, until `Esc` quits.
-Either way it runs in the terminal you start it from, which needs 66x20 cells and true colour, and 130x36 cells for SUPER-CHIP's hires mode; with that much room it draws every screen twice as large.
+Either way it runs in the terminal you start it from, which needs 66x20 cells and true colour; with 130x36 cells it draws every screen twice as large and every pixel of SUPER-CHIP's hires mode, which a smaller terminal shows at half size, each 2x2 block of pixels as one, with a note on the frame.
 With `NO_COLOR` set it draws in the terminal's own colours instead: lit pixels as blocks, whatever their colour, and the cartridges as outlines.
 `-` and `+` change the speed in instructions per frame.
 
