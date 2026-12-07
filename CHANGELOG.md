@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.12.14] - 2026-12-08
+
+### Added
+
+- **Live demo** - the browser page is online at https://silentyama.github.io/chip8-zig/, linked from the top of the README.
+
 ## [0.12.13] - 2026-12-07
 
 ### Changed

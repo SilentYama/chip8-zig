@@ -2,6 +2,8 @@
 
 An emulator for CHIP-8, SUPER-CHIP and XO-CHIP, written in Zig, that runs in your terminal and in the browser.
 
+You can [play it in the browser](https://silentyama.github.io/chip8-zig/) without installing anything.
+
 It started as a plain CHIP-8 emulator, hence the name, and later took on the two extensions.
 
 <picture>
@@ -103,7 +105,8 @@ For a ROM of your own, `--quirks` picks a profile:
 
 ## Playing in the browser
 
-`zig build web` puts the page in `zig-out/web/`.
+The page is online at <https://silentyama.github.io/chip8-zig/>.
+To run your own build, `zig build web` puts the page in `zig-out/web/`.
 A page opened straight from disk cannot load its WebAssembly, so serve the folder, for example with `python3 -m http.server -d zig-out/web` (`py` instead of `python3` on Windows), and open <http://localhost:8000>.
 
 The page has:

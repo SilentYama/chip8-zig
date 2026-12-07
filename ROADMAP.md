@@ -10,20 +10,12 @@ Status: `[ ]` to do · `[~]` in progress · `[x]` done (then swept to the archiv
 
 ## To do  (top = next)
 
-- [~] REPO - **README and repo page** - what a visitor of the repository sees first: pictures, how to build on each system, the live demo.
-  - [x] Picture of the browser page, in the theme GitHub shows; how to install Zig 0.17.1 on each system.
-  - [x] Pictures of the terminal UI: the attract screen and the cartridges.
-  - [ ] Link to the live demo, once it is on GitHub Pages.
-  - [x] GitHub description and topics.
-- [ ] REPO - **Publication** - the repository goes public once the browser demo works locally.
-  - [x] Check of the history for anything not meant to be public.
-  - [x] Public GitHub repository.
-  - [x] CI: GitHub Actions running `zig build test` with the test ROMs on every push.
-  - [ ] Browser demo deployed to GitHub Pages.
 - [ ] TOOLS - **Debugger panels** - registers, stack, memory and disassembly next to the screen in the terminal UI, with pause and single step.
 
 ## Done  (archive - one line per shipped milestone, newest first; detail in `CHANGELOG.md` + git)
 
+- [x] **Publication** - public repository, CI on Linux, Windows and macOS, the page on GitHub Pages. *(v0.12.14)*
+- [x] **README and repo page** - pictures of the page and the terminal, builds per system, description, topics and the live demo link. *(v0.12.14)*
 - [x] **Wording past CHIP-8** - texts that mean all three platforms name them; the name chip8-zig stays. *(v0.12.6)*
 - [x] **Cartridges in the terminal** - `chip8` with no ROM opens on the attract screen, then offers the page's eighteen cartridges; files run with Octo's quirks. *(v0.12.5)*
 - [x] **Phone and tablet layout** - the keypad beside the screen on an upright tablet; on a phone the console alone with a full-screen menu for the cartridges, Machine and the theme, and held sideways the screen beside the keypad. *(v0.11.4)*
