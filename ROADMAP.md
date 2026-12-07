@@ -12,7 +12,9 @@ Status: `[ ]` to do · `[~]` in progress · `[x]` done (then swept to the archiv
 
 - [~] TERMINAL - **Cartridges in the terminal** - `chip8` with no ROM shows the attract screen, then the eighteen cartridges on a page per platform, each started with its speed and archive quirks, so the terminal needs no ROM or option to play.
   - [x] One cartridge list, in `src/cartridges/`, for the page and the terminal.
-  - [ ] Cartridge picker in the terminal UI, back to it with Esc.
+  - [x] Cartridge picker in the terminal UI, back to it with Esc.
+  - [ ] Monochrome drawing under `NO_COLOR`: lit pixels as block characters and tiles with an outline, since without colours the screen shows nothing.
+  - [ ] Hires in a terminal smaller than 130x36, scaled down to lores, so the hires games play in a default-sized window.
   - [ ] Attract screen in the terminal before the picker.
   - [ ] Files from disk run with Octo's quirks, as in the page.
 - [ ] REPO - **Wording past CHIP-8** - once XO-CHIP runs, check the texts that still speak of CHIP-8 alone; the name chip8-zig stays, and the README says the project began as a CHIP-8 emulator.

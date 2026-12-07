@@ -5,7 +5,7 @@ A CHIP-8 emulator written in Zig that you play inside your terminal.
 There is no window: the CHIP-8 screen is drawn in the terminal itself with half-block characters, two pixels to a character cell, the keypad is read with its key releases, as CHIP-8 games need, and the buzzer rings the terminal bell.
 The same core also builds to WebAssembly, for a browser page.
 
-- Terminal UI - a full-screen terminal program built on [libvaxis](https://github.com/rockorager/libvaxis), with adjustable speed and a headless mode for scripts.
+- Terminal UI - a full-screen terminal program built on [libvaxis](https://github.com/rockorager/libvaxis), with eighteen free games built in, adjustable speed and a headless mode for scripts.
 - Classic CHIP-8 - every original instruction except 0NNN, which called the COSMAC VIP's own machine code, with quirk profiles for the COSMAC VIP, Octo and SUPER-CHIP, so a CHIP-8 program behaves as it did on the interpreter it was written for.
 - SUPER-CHIP - the 128x64 hires mode, scrolling, 16x16 sprites and the big font, as modern interpreters run them or as SUPER-CHIP 1.1 did on the HP 48, and the flag registers where games keep their high scores, saved between runs.
 - XO-CHIP - 64 KB of memory, two bit planes that make four colours, and sound patterns, which the browser page plays.
@@ -24,6 +24,7 @@ Zig still changes between releases, so other versions may not build this code.
 
 ```sh
 zig build                          # builds zig-out/bin/chip8
+zig build run                      # builds and offers the built-in games in the terminal
 zig build run -- path/to/rom.ch8   # builds and plays a ROM in the terminal
 zig build test                     # runs the unit tests and the test ROM suite
 zig build web                      # builds the browser page into zig-out/web
@@ -33,8 +34,11 @@ The browser page's JavaScript and CSS are checked with [Biome](https://biomejs.d
 
 ## Playing in the terminal
 
-`chip8 path/to/rom.ch8` plays the ROM in the terminal you run it from: it needs 66x20 cells and true colour, and 130x36 cells for SUPER-CHIP's hires mode; with that much room it draws every screen twice as large.
-`-` and `+` change the speed in instructions per frame, and `Esc` quits.
+`chip8` on its own offers the eighteen games of the browser page, as cartridges on a page per platform: the arrows choose one, moving on to the next page past the edge of one, Tab turns to the next platform, and Enter plays the game with the speed and quirks of its CHIP-8 Archive entry and, on XO-CHIP, in its colours.
+`Esc` comes back to the cartridges, and `Esc` there quits.
+`chip8 path/to/rom.ch8` plays a ROM of your own instead, until `Esc` quits.
+Either way it runs in the terminal you start it from, which needs 66x20 cells and true colour, and 130x36 cells for SUPER-CHIP's hires mode; with that much room it draws every screen twice as large.
+`-` and `+` change the speed in instructions per frame.
 
 The 16 keys of the CHIP-8 keypad sit on the left block of the keyboard, in the same grid:
 

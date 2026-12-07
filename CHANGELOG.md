@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-07
+
+### Added
+
+- **Cartridges in the terminal** - `chip8` with no ROM offers the browser page's eighteen games as cartridges on a page per platform, and plays the one picked at its speed, with its quirks and, on XO-CHIP, in its colours; Esc comes back to the cartridges.
+
 ## [0.12.0] - 2026-12-07
 
 Internal maintenance only; no user-facing changes.

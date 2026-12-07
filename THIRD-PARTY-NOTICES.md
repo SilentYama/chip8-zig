@@ -157,7 +157,7 @@ The browser page's fonts, shipped unmodified in `src/web/fonts/` under the SIL O
 
 ## CHIP-8 Archive programs
 
-The cartridges in `src/cartridges/`, which the browser page offers, are unmodified programs from the CHIP-8 Archive (https://github.com/JohnEarnest/chip8Archive), which places everything it holds under Creative Commons 0 (https://creativecommons.org/publicdomain/zero/1.0/).
+The cartridges in `src/cartridges/`, compiled into the terminal program and shipped as files with the page, are unmodified programs from the CHIP-8 Archive (https://github.com/JohnEarnest/chip8Archive), which places everything it holds under Creative Commons 0 (https://creativecommons.org/publicdomain/zero/1.0/).
 CC0 asks for no notice; the cartridges' README credits each game's authors all the same.
 
 ## Timendus' CHIP-8 test suite

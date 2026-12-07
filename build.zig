@@ -49,6 +49,7 @@ pub fn build(b: *std.Build) void {
             .optimize = optimize,
             .imports = &.{
                 .{ .name = "chip8", .module = core },
+                .{ .name = "cartridges", .module = cartridges },
                 .{ .name = "vaxis", .module = vaxis.module("vaxis") },
             },
         }),

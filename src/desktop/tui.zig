@@ -1,6 +1,8 @@
 //! The terminal UI: runs the machine at 60 frames per second and draws its
-//! screen in the terminal through libvaxis. It works on the alternate screen,
-//! so the shell comes back as it was on exit.
+//! screen in the terminal through libvaxis. It plays a program from a file,
+//! or offers the cartridges (`Picker.zig`) and plays the one picked, coming
+//! back to them when the game ends. It works on the alternate screen, so the
+//! shell comes back as it was on exit.
 //!
 //! A terminal cell is about twice as tall as it is wide, so each cell shows
 //! two pixels stacked: the upper half block "▀", coloured with the top pixel
@@ -13,10 +15,12 @@ const builtin = @import("builtin");
 const Io = std.Io;
 const Allocator = std.mem.Allocator;
 const chip8 = @import("chip8");
+const cartridges = @import("cartridges");
 const vaxis = @import("vaxis");
 const Buzzer = @import("Buzzer.zig");
 const FlagStore = @import("FlagStore.zig");
 const Keypad = @import("Keypad.zig");
+const Picker = @import("Picker.zig");
 const shared = @import("shared.zig");
 
 const Display = chip8.Display;
@@ -53,9 +57,10 @@ const asks_focus_reports = builtin.os.tag != .windows;
 const min_speed = 1;
 const max_speed = 1000;
 
-/// The screen's colours, by a pixel's `Display.color`: dark for the
-/// background and light for the first plane, all CHIP-8 and SUPER-CHIP use,
-/// then XO-CHIP's second plane in orange and both planes in amber.
+/// The screen's colours, by a pixel's `Display.color`, for a program that
+/// brings none of its own: dark for the background and light for the first
+/// plane, all CHIP-8 and SUPER-CHIP use, then XO-CHIP's second plane in
+/// orange and both planes in amber.
 const palette = [4]vaxis.Color{
     .{ .rgb = .{ 0x18, 0x18, 0x18 } },
     .{ .rgb = .{ 0xE8, 0xE8, 0xE8 } },
@@ -115,10 +120,49 @@ const Size = enum {
     }
 };
 
-/// Runs `machine`, already loaded with a ROM, until the user quits.
-/// `rom_name` is shown in the status line; `flag_store` saves the flags
-/// whenever the program changes them.
-pub fn run(io: Io, gpa: Allocator, environ_map: *std.process.Environ.Map, machine: *Machine, rom_name: []const u8, flag_store: *FlagStore) !void {
+/// What the UI plays.
+pub const Session = union(enum) {
+    /// A program from a file, until the user quits.
+    file: Program,
+    /// The cartridges: the picker, then the game picked, and the picker
+    /// again when the user leaves the game.
+    cartridges,
+};
+
+/// A program and how to run it.
+pub const Program = struct {
+    rom: []const u8,
+    /// What the status line calls it: the file's name or the cartridge's title.
+    name: []const u8,
+    quirks: chip8.Quirks,
+    /// Instructions per frame to start at.
+    speed: u16 = shared.default_speed,
+    /// The keys a cartridge reads, as a sentence for the status line.
+    keys: ?[]const u8 = null,
+    /// A cartridge's own colours as 0xRRGGBB, in place of `palette`.
+    colors: ?[4]u24 = null,
+};
+
+/// Plays `session` until the user quits. Each program finds the flags it
+/// saved last time and saves them whenever it changes them, in a file whose
+/// path is kept in `arena`; `environ_map` locates the user's data folder.
+pub fn run(io: Io, gpa: Allocator, arena: Allocator, environ_map: *std.process.Environ.Map, session: Session) !void {
+    // Reported here, once the terminal is back to normal.
+    if (try play(io, gpa, arena, environ_map, session)) |failed| {
+        std.debug.print("could not save the flags to {s}: {t}\n", .{ failed.path, failed.err });
+    }
+}
+
+/// A save of the flags that failed.
+const FailedSave = struct {
+    path: []const u8,
+    err: anyerror,
+};
+
+/// The UI proper: sets the terminal up, runs the frames, and puts the
+/// terminal back as it was on return. Returns the first save of the flags
+/// that failed, if one did.
+fn play(io: Io, gpa: Allocator, arena: Allocator, environ_map: *std.process.Environ.Map, session: Session) !?FailedSave {
     var tty_buffer: [4096]u8 = undefined;
     var tty = try vaxis.Tty.init(io, &tty_buffer);
     defer tty.deinit();
@@ -158,27 +202,29 @@ pub fn run(io: Io, gpa: Allocator, environ_map: *std.process.Environ.Map, machin
     // just detected and enabled, reports releases for sure. Any other one may
     // or may not, and the keypad finds out from the first release it gets.
     var ui: Ui = .{
-        .machine = machine,
-        .rom_name = rom_name,
+        .io = io,
+        .arena = arena,
+        .environ_map = environ_map,
         .keypad = .{ .releases_reported = vx.caps.kitty_keyboard },
+        .has_picker = session == .cartridges,
     };
+    switch (session) {
+        .file => |program| try ui.start(program),
+        .cartridges => {},
+    }
     const clock: Io.Clock = .awake;
     var next_frame = clock.now(io);
     while (true) {
         while (try loop.tryEvent()) |event| switch (event) {
-            .key_press => |key| if (!ui.handlePress(key)) return,
+            .key_press => |key| if (!try ui.handlePress(key)) return ui.failedSave(),
             .key_release => |key| if (keypadKey(key)) |keypad_key| ui.keypad.release(keypad_key),
             .focus_out => ui.keypad.releaseAll(),
             .winsize => |size| try vx.resize(gpa, writer, size),
         };
-        ui.runFrame();
-        if (machine.flags_saved) {
-            machine.flags_saved = false;
-            flag_store.save(io, &machine.flags);
-        }
+        const ring = ui.runFrame();
         ui.draw(vx.window());
         try vx.render(writer);
-        if (ui.buzzer.update(machine.isBeeping())) {
+        if (ring) {
             // BEL: the terminal plays its bell sound, or flashes if it is
             // set to a visual bell.
             try writer.writeByte(0x07);
@@ -198,9 +244,25 @@ pub fn run(io: Io, gpa: Allocator, environ_map: *std.process.Environ.Map, machin
 
 /// What the UI keeps between frames.
 const Ui = struct {
-    machine: *Machine,
-    rom_name: []const u8,
+    io: Io,
+    arena: Allocator,
+    environ_map: *const std.process.Environ.Map,
     keypad: Keypad,
+    /// Whether the session offers the cartridges, which Esc goes back to
+    /// from a game; without them Esc quits.
+    has_picker: bool,
+    /// What the frames show.
+    showing: enum { picker, program } = .picker,
+    picker: Picker = .{},
+    /// The program shown, or the last one, set by `start` with its machine.
+    program: Program = undefined,
+    machine: Machine = undefined,
+    /// The screen's colours: `palette`, or the program's own.
+    colors: [4]vaxis.Color = palette,
+    /// Where the program's flags are kept between runs.
+    flag_store: FlagStore = .{ .path = null },
+    /// The first save of the flags that failed, kept for the report on exit.
+    failed_save: ?FailedSave = null,
     buzzer: Buzzer = .{},
     /// Instructions run per frame.
     speed: u16 = shared.default_speed,
@@ -212,54 +274,130 @@ const Ui = struct {
     /// rather than on the stack of `draw`.
     status_buffer: [256]u8 = undefined,
 
-    /// Acts on a key press. Returns false when the key asks to quit.
-    fn handlePress(self: *Ui, key: vaxis.Key) bool {
-        // Checked first, since C is also a keypad key.
-        if (key.matches(vaxis.Key.escape, .{}) or key.matches('c', .{ .ctrl = true })) return false;
+    /// Starts `program` on a fresh machine, with the flags it saved last time.
+    fn start(self: *Ui, program: Program) !void {
+        self.noteFailedSave();
+        // The core has no randomness of its own: seed its generator from the OS.
+        var seed: u64 = undefined;
+        self.io.random(std.mem.asBytes(&seed));
+        self.machine = .init(seed, program.quirks);
+        try self.machine.loadRom(program.rom);
+        // The store's path stays in the arena once the game ends: a few
+        // dozen bytes for each game started.
+        self.flag_store = try .init(self.arena, self.environ_map, program.rom);
+        self.flag_store.load(self.io, &self.machine.flags);
 
-        if (keypadKey(key)) |keypad_key| {
-            self.keypad.press(keypad_key);
-            return true;
+        self.program = program;
+        self.speed = program.speed;
+        self.colors = palette;
+        if (program.colors) |colors| {
+            for (&self.colors, colors) |*color, hex| color.* = .rgbFromUint(hex);
         }
+        self.stopped = null;
+        self.buzzer = .{};
+        self.keypad.releaseAll();
+        self.showing = .program;
+    }
 
-        // The speed moves by about a tenth of its value, so it covers the
-        // whole range in a few dozen presses and still moves by 1 when low.
-        const step = @max(1, self.speed / 10);
-        if (key.matchesAny(&.{ '+', '=' }, .{})) self.speed = @min(self.speed + step, max_speed);
-        if (key.matches('-', .{})) self.speed = @max(self.speed -| step, min_speed);
+    /// Starts the cartridge chosen in the picker.
+    fn startChosen(self: *Ui) !void {
+        const index = self.picker.chosen();
+        const cartridge = cartridges.all[index];
+        try self.start(.{
+            .rom = cartridges.roms[index],
+            .name = cartridge.title,
+            .quirks = cartridge.quirks(),
+            .speed = cartridge.speed,
+            .keys = cartridge.keys,
+            .colors = cartridge.colors,
+        });
+    }
+
+    /// Keeps the current store's failed save, unless an earlier one is kept.
+    fn noteFailedSave(self: *Ui) void {
+        if (self.failed_save != null) return;
+        if (self.flag_store.save_error) |err| self.failed_save = .{ .path = self.flag_store.path.?, .err = err };
+    }
+
+    /// The first save of the flags that failed in the whole session.
+    fn failedSave(self: *Ui) ?FailedSave {
+        self.noteFailedSave();
+        return self.failed_save;
+    }
+
+    /// Acts on a key press. Returns false when the key asks to quit.
+    fn handlePress(self: *Ui, key: vaxis.Key) !bool {
+        // Checked first, since C is also a keypad key.
+        if (key.matches('c', .{ .ctrl = true })) return false;
+
+        switch (self.showing) {
+            .picker => {
+                if (key.matches(vaxis.Key.escape, .{})) return false;
+                if (key.matchesAny(&.{ vaxis.Key.enter, vaxis.Key.space }, .{})) {
+                    try self.startChosen();
+                } else if (pickerMove(key)) |direction| {
+                    self.picker.move(direction);
+                }
+            },
+            .program => {
+                if (key.matches(vaxis.Key.escape, .{})) {
+                    if (!self.has_picker) return false;
+                    self.keypad.releaseAll();
+                    self.showing = .picker;
+                } else if (keypadKey(key)) |keypad_key| {
+                    self.keypad.press(keypad_key);
+                } else {
+                    // The speed moves by about a tenth of its value, so it covers the
+                    // whole range in a few dozen presses and still moves by 1 when low.
+                    const step = @max(1, self.speed / 10);
+                    if (key.matchesAny(&.{ '+', '=' }, .{})) self.speed = @min(self.speed + step, max_speed);
+                    if (key.matches('-', .{})) self.speed = @max(self.speed -| step, min_speed);
+                }
+            },
+        }
         return true;
     }
 
-    /// Runs one frame of instructions with the keys held at its start, then
-    /// ticks the timers once.
-    fn runFrame(self: *Ui) void {
+    /// Runs one frame of the program shown: its instructions with the keys
+    /// held at the frame's start, then one tick of the timers, then a save of
+    /// the flags if it changed them. Returns whether to ring the bell.
+    fn runFrame(self: *Ui) bool {
         defer self.keypad.endFrame();
-        if (self.stopped != null) return;
+        if (self.showing != .program) return false;
 
-        self.keypad.apply(self.machine);
-        for (0..self.speed) |_| {
-            self.machine.step() catch |err| {
-                self.stopped = err;
-                return;
-            };
+        if (self.stopped == null) {
+            self.keypad.apply(&self.machine);
+            for (0..self.speed) |_| {
+                self.machine.step() catch |err| {
+                    self.stopped = err;
+                    break;
+                };
+            } else self.machine.tickTimers();
         }
-        self.machine.tickTimers();
+        // Also after a stop: a game may save its high score and then end.
+        if (self.machine.flags_saved) {
+            self.machine.flags_saved = false;
+            self.flag_store.save(self.io, &self.machine.flags);
+        }
+        return self.buzzer.update(self.machine.isBeeping());
     }
 
-    /// Draws the screen and the status lines, centred in `win`, the window
-    /// of the whole terminal: `large` if there is room, otherwise `small` if
-    /// the screen fits lores.
+    /// Draws the picker or the program's screen inside the console's frame,
+    /// with the status lines under it, centred in `win`, the window of the
+    /// whole terminal: `large` if there is room, otherwise `small`, which a
+    /// program's screen takes only when it fits lores.
     fn draw(self: *Ui, win: vaxis.Window) void {
         win.clear();
 
-        const fits_lores = self.machine.display.fitsLores();
+        const picking = self.showing == .picker;
+        const fits_small = picking or self.machine.display.fitsLores();
         const size: Size = if (Size.large.fits(win))
             .large
-        else if (fits_lores and Size.small.fits(win))
+        else if (fits_small and Size.small.fits(win))
             .small
         else {
             // Ask for the room the smallest picture that shows everything needs.
-            const needed: Size = if (fits_lores) .small else .large;
+            const needed: Size = if (fits_small) .small else .large;
             const text = self.format("Enlarge the terminal to at least {d}x{d} cells.", .{ needed.layoutWidth(), needed.layoutHeight() });
             _ = win.printSegment(.{ .text = text }, .{ .wrap = .word });
             return;
@@ -269,32 +407,46 @@ const Ui = struct {
         const left = (win.width - layout_width) / 2;
         const top = (win.height - size.layoutHeight()) / 2;
         // With a border, `child` draws it and returns the area inside it.
-        const screen = win.child(.{
+        const inside = win.child(.{
             .x_off = left,
             .y_off = top,
             .width = layout_width,
             .height = size.rows() + 2,
             .border = .{ .where = .all },
         });
-        drawScreen(screen, &self.machine.display, size);
-
         const status = win.child(.{
             .x_off = left,
             .y_off = top + size.rows() + 2,
             .width = layout_width,
             .height = status_rows,
         });
+        if (picking) {
+            self.picker.draw(inside);
+            _ = status.printSegment(.{ .text = "Arrows choose   Tab next platform   Enter plays   Esc quits" }, .{ .wrap = .none });
+            _ = status.printSegment(.{ .text = "Games from the CHIP-8 Archive, free to share under CC0." }, .{ .row_offset = 1, .wrap = .none });
+            return;
+        }
+
+        drawScreen(inside, &self.machine.display, size, self.colors);
+        const leave = if (self.has_picker) "Esc back" else "Esc to quit";
         if (self.stopped) |err| {
             // The reason can be longer than a line, so it may take both.
-            const text = self.format("{s} stopped at 0x{X:0>3}: opcode {X:0>4} {s}. Esc to quit.", .{
-                self.rom_name,
+            const text = self.format("{s} stopped at 0x{X:0>3}: opcode {X:0>4} {s}. {s}.", .{
+                self.program.name,
                 self.machine.pc,
                 self.machine.fetch().raw(),
                 shared.stopReason(err),
+                leave,
             });
             _ = status.printSegment(.{ .text = text }, .{ .wrap = .word });
+        } else if (self.program.keys) |keys| {
+            // A cartridge says how it plays under the speed, as the page does.
+            const text = self.format("{s}   {d} instructions per frame (- +)   {s}", .{ self.program.name, self.speed, leave });
+            _ = status.printSegment(.{ .text = text }, .{ .wrap = .none });
+            _ = status.printSegment(.{ .text = keys }, .{ .row_offset = 1, .wrap = .none });
         } else {
-            const text = self.format("{s}   {d} instructions per frame", .{ self.rom_name, self.speed });
+            // A file, the one program of its session.
+            const text = self.format("{s}   {d} instructions per frame", .{ self.program.name, self.speed });
             _ = status.printSegment(.{ .text = text }, .{ .wrap = .none });
             _ = status.printSegment(.{ .text = "- and + change the speed   Esc to quit" }, .{ .row_offset = 1, .wrap = .none });
         }
@@ -318,16 +470,29 @@ fn keypadKey(key: vaxis.Key) ?u4 {
     return Keypad.keyAt(key.base_layout_codepoint orelse key.codepoint);
 }
 
-/// Draws the CHIP-8 screen into `win` at `size`, two pixels per cell.
-fn drawScreen(win: vaxis.Window, display: *const Display, size: Size) void {
+/// Where `key` moves the picker's choice, or null if it moves nothing: the
+/// arrows, and Tab and Shift+Tab to the next and previous platform.
+fn pickerMove(key: vaxis.Key) ?Picker.Move {
+    if (key.matches(vaxis.Key.tab, .{ .shift = true })) return .previous_shelf;
+    if (key.matches(vaxis.Key.tab, .{})) return .next_shelf;
+    if (key.matches(vaxis.Key.left, .{})) return .left;
+    if (key.matches(vaxis.Key.right, .{})) return .right;
+    if (key.matches(vaxis.Key.up, .{})) return .up;
+    if (key.matches(vaxis.Key.down, .{})) return .down;
+    return null;
+}
+
+/// Draws the CHIP-8 screen into `win` at `size`, two pixels per cell, in
+/// `colors`, indexed by `Display.color`.
+fn drawScreen(win: vaxis.Window, display: *const Display, size: Size, colors: [4]vaxis.Color) void {
     const scale = size.scale();
     for (0..size.rows()) |row| {
         for (0..size.columns()) |column| {
             win.writeCell(@intCast(column), @intCast(row), .{
                 .char = .{ .grapheme = "▀", .width = 1 },
                 .style = .{
-                    .fg = palette[display.color(column * scale, 2 * row * scale)],
-                    .bg = palette[display.color(column * scale, (2 * row + 1) * scale)],
+                    .fg = colors[display.color(column * scale, 2 * row * scale)],
+                    .bg = colors[display.color(column * scale, (2 * row + 1) * scale)],
                 },
             });
         }
