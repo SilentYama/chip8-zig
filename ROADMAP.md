@@ -10,11 +10,6 @@ Status: `[ ]` to do · `[~]` in progress · `[x]` done (then swept to the archiv
 
 ## To do  (top = next)
 
-- [~] CORE - **SUPER-CHIP** - 128x64 screen, scrolling, big sprites and saved flags, in its modern and legacy flavours.
-  - [x] 128x64 screen in the core, lores drawn as 2x2 blocks; the terminal and the page draw it, the terminal at 64x32 for lores in a small window.
-  - [x] SUPER-CHIP instructions (hires and lores, scrolling, exit, 16x16 sprites, big font) with modern and legacy quirk profiles; the quirk settings outgrow one byte.
-  - [x] Flags (FX75, FX85), kept by the frontends: browser storage in the page, a file in the user's data folder for the terminal.
-  - [ ] Quirks and scrolling test ROMs on SUPER-CHIP in `zig build test`.
 - [ ] WEB - **Attract screen** - a hires CHIP-8 program of our own, written in Zig with readable instructions and ASCII-art glyphs, that runs in the page until a cartridge is picked: the emulator's name and a blinking "PICK A CARTRIDGE", like an arcade cabinet.
 - [ ] CORE - **XO-CHIP** - 64 KB of memory, two planes in four colours and pattern audio.
   - [ ] Long load (F000 NNNN) and the skips over it, register ranges (5XY2, 5XY3), 16 flags.
@@ -34,6 +29,7 @@ Status: `[ ]` to do · `[~]` in progress · `[x]` done (then swept to the archiv
 
 ## Done  (archive - one line per shipped milestone, newest first; detail in `CHANGELOG.md` + git)
 
+- [x] **SUPER-CHIP** - 128x64 screen with lores as 2x2 blocks, the SUPER-CHIP instructions in modern and legacy flavours, flags kept by both frontends, checked by the quirks and scrolling test ROMs. *(v0.7.3)*
 - [x] **Browser build** - wasm32 core in a pixel-console page with light and dark themes and nine CC0 cartridges with their archive quirks, tried locally. *(v0.6.1)*
 - [x] **Quirks** - six quirk settings with COSMAC VIP, Octo and SUPER-CHIP profiles; `--quirks` in the terminal, archive quirks for the cartridges. *(v0.6.0)*
 - [x] **Test ROM suite** - Timendus' ROMs 1-5 run headlessly in `zig build test`, each final screen compared with a text reference. *(v0.4.0)*

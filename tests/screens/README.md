@@ -7,7 +7,7 @@ Each `.txt` file here is the screen a ROM of [Timendus' CHIP-8 test suite](https
 
 The screens reproduce what the ROMs draw, from the suite's logos to the glyphs of its result pages, so they keep the licenses of those ROMs instead of this project's MIT license:
 
-- `1-chip8-logo.txt`, `4-flags.txt` and `5-quirks-chip8.txt` - Timendus' own tests, under the suite's GNU General Public License v3.0, whose text is in `GPL-3.0.txt`.
+- `1-chip8-logo.txt`, `4-flags.txt` and the screens of the quirks and scrolling tests (`5-quirks-*.txt`, `8-scrolling-*.txt`) - Timendus' own tests, under the suite's GNU General Public License v3.0, whose text is in `GPL-3.0.txt`.
 - `2-ibm-logo.txt` - the classic IBM logo program, whose author is unknown, as the suite re-implements it, under the same GPL-3.0.
 - `3-corax+.txt` - Timendus' adaptation of [corax89's chip8-test-rom](https://github.com/corax89/chip8-test-rom), under the MIT license its source states:
 

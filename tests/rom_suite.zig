@@ -12,9 +12,8 @@
 //! the references instead of comparing them; check the result before
 //! committing it, since a reference is only as right as the screen it shows.
 //!
-//! Three ROMs of the suite are left out: the keypad and beep tests need a
-//! person to press keys and to listen, and the scrolling test, which checks
-//! the SUPER-CHIP and XO-CHIP scrolling instructions, has no case yet.
+//! Two ROMs of the suite are left out, the keypad and beep tests, which need a
+//! person to press keys and to listen.
 
 const std = @import("std");
 const chip8 = @import("chip8");
@@ -22,12 +21,20 @@ const options = @import("options");
 
 const Machine = chip8.Machine;
 
-/// Instructions per 60 Hz frame. Fixed here rather than taken from a
-/// frontend, so the references do not change with a frontend's settings.
-const instructions_per_frame = 11;
+/// Instructions per 60 Hz frame for the CHIP-8 cases, about the COSMAC VIP's
+/// pace. Fixed here rather than taken from a frontend, so the references do
+/// not change with a frontend's settings.
+const chip8_speed = 11;
+
+/// Instructions per frame for the SUPER-CHIP cases, nearer the HP 48's pace.
+/// The quirks test needs it: it measures the display wait with a loop of
+/// about 12 instructions per sprite, which must fit in one frame, and at
+/// `chip8_speed` it reports the legacy flavour's wait wrong. The suite itself
+/// asks for more instructions per frame when that check comes out unsure.
+const superchip_speed = 30;
 
 /// Frames each ROM runs for: 10 seconds of machine time. The slowest ROM,
-/// the quirks test, draws its last result after about 4.5 seconds.
+/// the quirks test, draws its last result within 5 seconds on every platform.
 const frames = 600;
 
 /// Where the ROMs and the references are, from the project root, which is
@@ -47,6 +54,8 @@ const Case = struct {
     menu_choice: ?u8 = null,
     /// The interpreter to behave like.
     quirks: chip8.Quirks = .cosmac_vip,
+    /// Instructions run in each 60 Hz frame.
+    speed: usize = chip8_speed,
 };
 
 test "1-chip8-logo" {
@@ -66,9 +75,35 @@ test "4-flags" {
 }
 
 // The quirks test on the CHIP-8 platform, choice 1 of its menu.
-// TODO: cases for the quirks test on SUPER-CHIP (choices 2 and 4) and the scrolling test (choices 1 to 3).
 test "5-quirks on CHIP-8" {
     try check(.{ .name = "5-quirks", .screen = "5-quirks-chip8", .menu_choice = 1, .quirks = .cosmac_vip });
+}
+
+// The quirks test on SUPER-CHIP with modern behaviour, choice 2.
+test "5-quirks on SUPER-CHIP" {
+    try check(.{ .name = "5-quirks", .screen = "5-quirks-schip", .menu_choice = 2, .quirks = .superchip, .speed = superchip_speed });
+}
+
+// The quirks test on SUPER-CHIP with legacy behaviour, as on the HP 48, choice 4.
+test "5-quirks on legacy SUPER-CHIP" {
+    try check(.{ .name = "5-quirks", .screen = "5-quirks-schip-legacy", .menu_choice = 4, .quirks = .superchip_legacy, .speed = superchip_speed });
+}
+
+// The scrolling test in SUPER-CHIP's lores, choice 1, where a scroll moves
+// whole lores pixels.
+test "8-scrolling on SUPER-CHIP lores" {
+    try check(.{ .name = "8-scrolling", .screen = "8-scrolling-schip-lores", .menu_choice = 1, .quirks = .superchip, .speed = superchip_speed });
+}
+
+// The scrolling test in legacy SUPER-CHIP's lores, choice 2, where a scroll
+// moves half a lores pixel.
+test "8-scrolling on legacy SUPER-CHIP lores" {
+    try check(.{ .name = "8-scrolling", .screen = "8-scrolling-schip-lores-legacy", .menu_choice = 2, .quirks = .superchip_legacy, .speed = superchip_speed });
+}
+
+// The scrolling test in SUPER-CHIP's hires, choice 3.
+test "8-scrolling on SUPER-CHIP hires" {
+    try check(.{ .name = "8-scrolling", .screen = "8-scrolling-schip-hires", .menu_choice = 3, .quirks = .superchip, .speed = superchip_speed });
 }
 
 /// Runs the ROM of `case` for `frames` frames, then compares its screen with
@@ -91,7 +126,7 @@ fn check(case: Case) !void {
     try machine.loadRom(rom);
     if (case.menu_choice) |choice| machine.memory[0x1FF] = choice;
     for (0..frames) |_| {
-        for (0..instructions_per_frame) |_| machine.step() catch |err| {
+        for (0..case.speed) |_| machine.step() catch |err| {
             std.debug.print("{s} stopped at 0x{X:0>3}: {t}\n", .{ case.name, machine.pc, err });
             return err;
         };
