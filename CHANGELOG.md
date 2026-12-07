@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.11.4] - 2026-12-07
+
+### Added
+
+- **Phone held sideways** - the screen fills the height beside the keypad, with Pause and Reset under it, and the menu gains the speed and the sound, which the console has no room for.
+
 ## [0.11.3] - 2026-12-07
 
 Internal maintenance only; no user-facing changes.

@@ -1288,6 +1288,21 @@ legend.dialog-label {
     font-size: 18px;
 }
 
+/* The speed and the sound, which the console shows itself unless the phone
+   is held sideways (see the end of this file). */
+.menu-sideways {
+    display: none;
+}
+
+.menu-speed {
+    cursor: default;
+}
+
+.menu-speed .speed-step {
+    min-width: 44px;
+    min-height: 44px;
+}
+
 .menu-item[aria-disabled="true"] {
     cursor: default;
 }
@@ -1323,17 +1338,11 @@ legend.dialog-label {
     color: var(--text);
 }
 
-/* Phone: the console alone, sized for thumbs. The header's links and the
-   cartridges move into the full-screen menu that its button opens; the
-   keys grow taller and fill the width; the controls go in rows, the buttons
-   above and each readout below across the width, with speed steps as large
-   as a fingertip. */
-@media (max-width: 600px) {
-    .page {
-        gap: 16px;
-        padding: 12px 16px 40px;
-    }
-
+/* Phone, either way up: the page is the console alone, and the header's
+   links and the cartridges move into the full-screen menu that the button
+   beside the name opens. Upright a phone is at most 600px wide; sideways, at
+   most 500px tall. */
+@media (max-width: 600px), (orientation: landscape) and (max-height: 500px) {
     .masthead {
         flex-wrap: nowrap;
         gap: 8px;
@@ -1353,6 +1362,27 @@ legend.dialog-label {
         display: none;
     }
 
+    /* The keys say what they are without it. */
+    #keypad-label {
+        display: none;
+    }
+
+    /* Smaller, so the label above the screen fits beside the lights. */
+    .bezel-label {
+        font-size: 7px;
+    }
+}
+
+/* Phone, upright: the console sized for thumbs. The keys grow taller and
+   fill the width; the controls go in rows, the buttons above and each
+   readout below across the width, with speed steps as large as a
+   fingertip. */
+@media (max-width: 600px) {
+    .page {
+        gap: 16px;
+        padding: 12px 16px 40px;
+    }
+
     .console {
         gap: 14px;
         padding: 14px;
@@ -1366,11 +1396,6 @@ legend.dialog-label {
         padding: 10px 12px;
     }
 
-    /* The keys say what they are without it. */
-    #keypad-label {
-        display: none;
-    }
-
     .keypad {
         max-width: none;
         gap: 8px;
@@ -1378,11 +1403,6 @@ legend.dialog-label {
 
     .key {
         height: 56px;
-    }
-
-    /* Smaller, so the label above the screen fits beside the lights. */
-    .bezel-label {
-        font-size: 7px;
     }
 
     .console-controls {
@@ -1471,6 +1491,108 @@ legend.dialog-label {
 @media (max-width: 600px) and (max-height: 700px) {
     .key {
         height: 46px;
+    }
+}
+
+/* Phone, sideways: the console as a handheld, the screen as large as the
+   height allows on the left, the keypad on the right with Pause and Reset
+   under it. The slot, the speed and the sound move into the menu. */
+@media (orientation: landscape) and (max-height: 500px) {
+    .page {
+        gap: 8px;
+        padding: 8px 16px 24px;
+    }
+
+    .console {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 212px;
+        gap: 10px 16px;
+        align-items: center;
+        padding: 10px;
+    }
+
+    /* Its screen and keypad take places in the grid above of their own. */
+    .console-main {
+        display: contents;
+    }
+
+    .bezel {
+        grid-row: 1 / 3;
+        grid-column: 1;
+        gap: 6px;
+        padding: 6px 8px;
+    }
+
+    /* As wide as the height leaves room for: around the screen, the header,
+       the console and the label above it take about 132px of the window. */
+    .screen {
+        align-self: center;
+        width: min(100%, calc(200dvh - 264px));
+    }
+
+    .bezel-caption {
+        display: none;
+    }
+
+    .keypad-area {
+        grid-row: 1;
+        grid-column: 2;
+        align-self: end;
+    }
+
+    .keypad {
+        gap: 6px;
+    }
+
+    .key {
+        height: 46px;
+    }
+
+    .console-controls {
+        display: grid;
+        grid-row: 2;
+        grid-column: 2;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        align-self: start;
+    }
+
+    .button-row {
+        display: contents;
+    }
+
+    .readouts,
+    .sound {
+        display: none;
+    }
+
+    .console .pixel-button {
+        min-height: 44px;
+        padding: 0 8px;
+    }
+
+    /* The menu's items for what the console leaves out, in a column on the
+       right, so the cartridges keep the whole height of the short screen. */
+    .menu-sideways {
+        display: flex;
+    }
+
+    .menu {
+        display: grid;
+        grid-template-rows: auto minmax(0, 1fr);
+        grid-template-columns: minmax(0, 1fr) 240px;
+        gap: 12px 32px;
+    }
+
+    .menu-head {
+        grid-column: 1 / -1;
+    }
+
+    .menu-foot {
+        align-self: start;
+        padding: 0 0 0 20px;
+        border-top: 0;
+        border-left: 3px dotted var(--light-off);
     }
 }
 

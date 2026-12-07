@@ -367,6 +367,9 @@ const menuFileInput = document.getElementById("menu-rom-file");
 const menuMachine = document.getElementById("menu-machine");
 const menuMachineNote = document.getElementById("menu-machine-note");
 const menuThemeName = document.getElementById("menu-theme-name");
+const menuSpeedOutput = document.getElementById("menu-speed");
+const menuSoundButton = document.getElementById("menu-sound");
+const menuSoundState = document.getElementById("menu-sound-state");
 const consoleElement = document.querySelector(".console");
 
 /** The cartridges' buttons, in the order of CARTRIDGES. */
@@ -614,23 +617,28 @@ function wireSound() {
     try {
         soundOn = localStorage.getItem("sound") !== "off";
     } catch {}
-    soundButton.addEventListener("click", () => {
-        soundOn = !soundOn;
-        try {
-            localStorage.setItem("sound", soundOn ? "on" : "off");
-        } catch {
-            // Storage can be off; the choice then lasts until the page closes.
-        }
-        showSound();
-        // A click is an interaction, the moment browsers let a page start or resume its audio.
-        startAudio();
-    });
+    soundButton.addEventListener("click", switchSound);
     showSound();
+}
+
+/** Switches the sound off or on and keeps the choice, from the grill or the menu. */
+function switchSound() {
+    soundOn = !soundOn;
+    try {
+        localStorage.setItem("sound", soundOn ? "on" : "off");
+    } catch {
+        // Storage can be off; the choice then lasts until the page closes.
+    }
+    showSound();
+    // A click is an interaction, the moment browsers let a page start or resume its audio.
+    startAudio();
 }
 
 function showSound() {
     soundButton.setAttribute("aria-pressed", String(soundOn));
     soundStateElement.textContent = soundOn ? "Sound on" : "Sound off";
+    menuSoundButton.setAttribute("aria-pressed", String(soundOn));
+    menuSoundState.textContent = soundOn ? "On" : "Off";
 }
 
 /** "#rrggbb" to [r, g, b]. */
@@ -863,9 +871,9 @@ let afterMenu = null;
 /**
  * The phone's menu, over the whole screen: the load slot, the cartridges by
  * platform, Machine and the theme, which a phone has no room for beside the
- * console. Picking a cartridge or a file closes the menu and starts it;
- * closing it otherwise gives the program back as it was, since it waits
- * while the menu is open.
+ * console, and with the phone sideways the speed and the sound too. Picking
+ * a cartridge or a file closes the menu and starts it; closing it otherwise
+ * gives the program back as it was, since it waits while the menu is open.
  */
 function wireMenu() {
     buildMenuShelves();
@@ -881,6 +889,10 @@ function wireMenu() {
         menuDialog.close();
     });
     document.getElementById("menu-theme").addEventListener("click", switchTheme);
+    // Speed and sound, shown with the phone sideways: they change at once and leave the menu open.
+    document.getElementById("menu-slower").addEventListener("click", () => changeSpeed(-1));
+    document.getElementById("menu-faster").addEventListener("click", () => changeSpeed(1));
+    menuSoundButton.addEventListener("click", switchSound);
     menuDialog.addEventListener("close", closedMenu);
 }
 
@@ -1261,6 +1273,7 @@ function changeSpeed(direction) {
 
 function showSpeed() {
     speedOutput.value = speed;
+    menuSpeedOutput.value = speed;
 }
 
 function setStatus(text) {

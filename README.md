@@ -80,7 +80,7 @@ The buzzer is a real tone there, lasting as long as the program asks, and an XO-
 Above the screen the console names the program's platform, CHIP-8, SUPER-CHIP or XO-CHIP, as soon as the program runs its instructions, with its resolution; an XO-CHIP program shows its four colours under the screen, and the Save light comes on when a program saves its high score.
 High scores kept in the flag registers stay in the browser's storage, one entry per program.
 The page has a light and a dark theme, following the system setting until the theme button picks one.
-On a phone the console fills the screen, with keys sized for thumbs, and the button beside the name opens a full-screen menu with the cartridges, Machine and the theme.
+On a phone the console fills the screen, with keys sized for thumbs, and the button beside the name opens a full-screen menu with the cartridges, Machine and the theme; held sideways, the phone shows the screen as large as it fits beside the keypad.
 
 ## Testing
 

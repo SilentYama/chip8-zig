@@ -10,11 +10,6 @@ Status: `[ ]` to do · `[~]` in progress · `[x]` done (then swept to the archiv
 
 ## To do  (top = next)
 
-- [~] WEB - **Phone and tablet layout** - the console fits the screen it is played on, as the phone and tablet mockups draw it.
-  - [x] Tablet: the keypad stays beside the screen down to the width of an upright iPad mini.
-  - [x] Phone, upright: the console alone, with taller keys and its controls in two rows, under a header with a menu button.
-  - [x] Full-screen menu: the load slot, the cartridges by platform, Machine and the theme.
-  - [ ] Phone, sideways: the screen on the left and the keypad on the right.
 - [ ] REPO - **Wording past CHIP-8** - once XO-CHIP runs, check the texts that still speak of CHIP-8 alone; the name chip8-zig stays, and the README says the project began as a CHIP-8 emulator.
 - [ ] REPO - **Publication** - the repository goes public once the browser demo works locally.
   - [ ] Public GitHub repository, after a check of the history for anything not meant to be public.
@@ -25,6 +20,7 @@ Status: `[ ]` to do · `[~]` in progress · `[x]` done (then swept to the archiv
 
 ## Done  (archive - one line per shipped milestone, newest first; detail in `CHANGELOG.md` + git)
 
+- [x] **Phone and tablet layout** - the keypad beside the screen on an upright tablet; on a phone the console alone with a full-screen menu for the cartridges, Machine and the theme, and held sideways the screen beside the keypad. *(v0.11.4)*
 - [x] **SUPER-CHIP and XO-CHIP in the page** - the bezel names the platform the program runs, with Save light, sound switch and palette; cartridge shelves by platform with ten more archive games; the Machine panel for each program's quirks and colours. *(v0.10.2)*
 - [x] **XO-CHIP** - 64 KB of memory with long loads and register ranges, two bit planes in four colours, sound patterns played by the page, checked by the quirks and scrolling test ROMs. *(v0.9.4)*
 - [x] **Attract screen** - a hires CHIP-8 program built in Zig runs in the page until a cartridge is picked: the name over rays and a blinking "PICK A CARTRIDGE". *(v0.8.0)*

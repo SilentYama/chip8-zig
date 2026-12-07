@@ -3,7 +3,7 @@
     // It leaves out "zig" because it already lives in the Zig package namespace.
     .name = .chip8,
     // Kept in step with the latest version in CHANGELOG.md.
-    .version = "0.11.3",
+    .version = "0.11.4",
     // Unique identity of this package, generated once by the Zig toolchain.
     // Together with `name` it tells an update of this package apart from a fork.
     .fingerprint = 0xa61914ab0b01ea95, // Changing this has security and trust implications.

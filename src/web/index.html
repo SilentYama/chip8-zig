@@ -175,6 +175,17 @@
           <div class="menu-shelves" id="menu-shelves"></div>
         </nav>
         <div class="menu-foot">
+          <!-- Shown with the phone sideways, where the console has no room for them. -->
+          <div class="menu-item menu-sideways menu-speed">
+            <span class="menu-item-name" id="menu-speed-label">Speed</span>
+            <button type="button" class="speed-step" id="menu-slower" aria-label="Fewer instructions per frame">-</button>
+            <output class="menu-item-name" id="menu-speed" aria-labelledby="menu-speed-label">11</output>
+            <button type="button" class="speed-step" id="menu-faster" aria-label="More instructions per frame">+</button>
+          </div>
+          <button type="button" class="menu-item menu-sideways" id="menu-sound" aria-pressed="true">
+            <span class="menu-item-name">Sound</span>
+            <span class="menu-item-note" id="menu-sound-state">On</span>
+          </button>
           <button type="button" class="menu-item" id="menu-machine">
             <span class="menu-item-name">Machine</span>
             <span class="menu-item-note" id="menu-machine-note">Pick a cartridge first</span>
