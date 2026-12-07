@@ -10,11 +10,6 @@ Status: `[ ]` to do · `[~]` in progress · `[x]` done (then swept to the archiv
 
 ## To do  (top = next)
 
-- [~] CORE - **XO-CHIP** - 64 KB of memory, two planes in four colours and pattern audio.
-  - [x] 64 KB of memory, long load (F000 NNNN) and the skips over it, register ranges (5XY2, 5XY3), 16 flags.
-  - [x] Plane select (FN01) and four-colour drawing, scrolling per plane.
-  - [x] Pattern audio (F002, FX3A): sampled tone in the page, the bell in the terminal.
-  - [ ] Quirks and scrolling test ROMs on XO-CHIP in `zig build test`.
 - [ ] WEB - **SUPER-CHIP and XO-CHIP in the page** - the console, cartridges and settings of the mockups.
   - [ ] Platform label, SAVE light, sound toggle on the grill, palette under the screen.
   - [ ] Cartridge shelves by platform, with SUPER-CHIP and XO-CHIP programs from the archive.
@@ -29,6 +24,7 @@ Status: `[ ]` to do · `[~]` in progress · `[x]` done (then swept to the archiv
 
 ## Done  (archive - one line per shipped milestone, newest first; detail in `CHANGELOG.md` + git)
 
+- [x] **XO-CHIP** - 64 KB of memory with long loads and register ranges, two bit planes in four colours, sound patterns played by the page, checked by the quirks and scrolling test ROMs. *(v0.9.4)*
 - [x] **Attract screen** - a hires CHIP-8 program built in Zig runs in the page until a cartridge is picked: the name over rays and a blinking "PICK A CARTRIDGE". *(v0.8.0)*
 - [x] **SUPER-CHIP** - 128x64 screen with lores as 2x2 blocks, the SUPER-CHIP instructions in modern and legacy flavours, flags kept by both frontends, checked by the quirks and scrolling test ROMs. *(v0.7.3)*
 - [x] **Browser build** - wasm32 core in a pixel-console page with light and dark themes and nine CC0 cartridges with their archive quirks, tried locally. *(v0.6.1)*

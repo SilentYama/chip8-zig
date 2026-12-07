@@ -25,7 +25,9 @@ const Machine = chip8.Machine;
 
 /// Instructions per 60 Hz frame for the CHIP-8 cases, about the COSMAC VIP's
 /// pace. Fixed here rather than taken from a frontend, so the references do
-/// not change with a frontend's settings.
+/// not change with a frontend's settings. The XO-CHIP cases run at it too:
+/// XO-CHIP has no hardware whose pace to follow, and without a display wait
+/// their results come out the same at any speed.
 const chip8_speed = 11;
 
 /// Instructions per frame for the SUPER-CHIP cases, nearer the HP 48's pace.
@@ -91,6 +93,12 @@ test "5-quirks on legacy SUPER-CHIP" {
     try check(.{ .name = "5-quirks", .screen = "5-quirks-schip-legacy", .menu_choice = 4, .quirks = .superchip_legacy, .speed = superchip_speed });
 }
 
+// The quirks test on XO-CHIP, choice 3, with Octo's quirks, which are
+// XO-CHIP's.
+test "5-quirks on XO-CHIP" {
+    try check(.{ .name = "5-quirks", .screen = "5-quirks-xochip", .menu_choice = 3, .quirks = .octo });
+}
+
 // The scrolling test in SUPER-CHIP's lores, choice 1, where a scroll moves
 // whole lores pixels.
 test "8-scrolling on SUPER-CHIP lores" {
@@ -106,6 +114,17 @@ test "8-scrolling on legacy SUPER-CHIP lores" {
 // The scrolling test in SUPER-CHIP's hires, choice 3.
 test "8-scrolling on SUPER-CHIP hires" {
     try check(.{ .name = "8-scrolling", .screen = "8-scrolling-schip-hires", .menu_choice = 3, .quirks = .superchip, .speed = superchip_speed });
+}
+
+// The scrolling test in XO-CHIP's lores, choice 4, where a scroll moves
+// whole lores pixels and 00DN scrolls up too, which adds a fourth arrow.
+test "8-scrolling on XO-CHIP lores" {
+    try check(.{ .name = "8-scrolling", .screen = "8-scrolling-xochip-lores", .menu_choice = 4, .quirks = .octo });
+}
+
+// The scrolling test in XO-CHIP's hires, choice 5.
+test "8-scrolling on XO-CHIP hires" {
+    try check(.{ .name = "8-scrolling", .screen = "8-scrolling-xochip-hires", .menu_choice = 5, .quirks = .octo });
 }
 
 /// Runs the ROM of `case` for `frames` frames, then compares its screen with

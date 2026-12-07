@@ -82,8 +82,8 @@ The page has a light and a dark theme, following the system setting until the th
 `zig build test` also runs the ROMs of [Timendus' CHIP-8 test suite](https://github.com/Timendus/chip8-test-suite) and compares the screen each one ends on with a reference in `tests/screens/`.
 The ROMs are not part of this repository: copy the `.ch8` files from the suite's `bin/` folder into `roms/test-suite/`, or the ROM tests are skipped.
 
-The suite runs ROMs 1 to 5 and 8: the CHIP-8 and IBM logos, Corax+, the flags test, the quirks test on CHIP-8 with the COSMAC VIP profile and on SUPER-CHIP with the modern and legacy profiles, and the scrolling test in SUPER-CHIP's lores and hires; the emulator passes every check.
-The keypad and beep tests need a person at the keyboard, and the XO-CHIP platforms of the quirks and scrolling tests are not part of the run yet.
+The suite runs ROMs 1 to 5 and 8: the CHIP-8 and IBM logos, Corax+, the flags test, the quirks test on CHIP-8 with the COSMAC VIP profile, on SUPER-CHIP with the modern and legacy profiles and on XO-CHIP with Octo's, and the scrolling test in the lores and hires of SUPER-CHIP and XO-CHIP; the emulator passes every check.
+The keypad and beep tests need a person at the keyboard.
 
 After a change that should alter a final screen, `zig build test -Dupdate-screens` rewrites the references from the current screens; check them with `git diff` before committing.
 
