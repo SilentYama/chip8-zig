@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.12.13] - 2026-12-07
+
+### Changed
+
+- **Saved settings in the browser** - the page keeps its theme, sound choice, high scores and Machine settings under keys of its own name, apart from other sites on the same address; what an earlier version saved is not found again.
+
 ## [0.12.12] - 2026-12-07
 
 Internal maintenance only; no user-facing changes.

@@ -11,6 +11,7 @@ The open work is in `ROADMAP.md`.
 - Serve the page with `py -m http.server -d zig-out/web`: opened as a file, it cannot load its WebAssembly.
 - `zig build test -Dupdate-screens` rewrites the reference screens in `tests/screens/`; check each new one by eye before committing it.
 - CI (`.github/workflows/ci.yml`) runs the tests on Linux, Windows and macOS with Timendus' suite at the commit in `TEST_SUITE_COMMIT`, the version the references match: a new version of the suite means new references.
+- `.github/workflows/pages.yml` publishes the page, built in ReleaseSafe, on GitHub Pages at every push to main; the page lives under `/chip8-zig/`, so its paths stay relative.
 
 ## Toolchain
 
@@ -38,6 +39,7 @@ The open work is in `ROADMAP.md`.
 - libvaxis drops every colour under `NO_COLOR`, which would blank the half-block screen; the terminal UI then draws with characters alone (`monochrome`).
 - The test ROM suite runs SUPER-CHIP at 30 instructions per frame: at 11 the quirks test misreads its legacy display wait.
 - Safari suspends the page's audio, which the page resumes on the next key or click; without Web Audio the program runs silent.
+- Every Pages site of the account shares one origin, so the page's localStorage keys start with `chip8-zig:` (`storageKey` in `main.js`); the theme script in `index.html` writes its key out in full.
 
 ## Cartridges
 

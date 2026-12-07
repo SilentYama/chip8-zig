@@ -384,7 +384,7 @@ function wireTheme() {
     systemDark.addEventListener("change", () => {
         let saved = null;
         try {
-            saved = localStorage.getItem("theme");
+            saved = localStorage.getItem(storageKey("theme"));
         } catch {}
         if (saved) return;
         root.dataset.theme = systemDark.matches ? "dark" : "light";
@@ -398,7 +398,7 @@ function switchTheme() {
     const theme = root.dataset.theme === "dark" ? "light" : "dark";
     root.dataset.theme = theme;
     try {
-        localStorage.setItem("theme", theme);
+        localStorage.setItem(storageKey("theme"), theme);
     } catch {
         // Storage can be off; the choice then lasts until the page closes.
     }
@@ -442,7 +442,7 @@ function readPalette() {
  */
 function wireSound() {
     try {
-        soundOn = localStorage.getItem("sound") !== "off";
+        soundOn = localStorage.getItem(storageKey("sound")) !== "off";
     } catch {}
     soundButton.addEventListener("click", switchSound);
     showSound();
@@ -452,7 +452,7 @@ function wireSound() {
 function switchSound() {
     soundOn = !soundOn;
     try {
-        localStorage.setItem("sound", soundOn ? "on" : "off");
+        localStorage.setItem(storageKey("sound"), soundOn ? "on" : "off");
     } catch {
         // Storage can be off; the choice then lasts until the page closes.
     }
@@ -587,10 +587,21 @@ function loadProgram(name, bytes, cartridge = null) {
 }
 
 /**
+ * The page's key in localStorage for `name`. Every GitHub Pages site of an
+ * account shares one origin, and so one localStorage, so each key starts
+ * with the project's name. The script in index.html that picks the theme
+ * before the first paint writes the theme's key out in full, so change them
+ * together.
+ */
+function storageKey(name) {
+    return `chip8-zig:${name}`;
+}
+
+/**
  * What identifies a program in localStorage: its length and an FNV-1a hash of
  * its bytes, so a game finds its flags and its machine settings again,
- * whatever its file is called. They are kept under `flags-` and `machine-`
- * followed by it.
+ * whatever its file is called. They are kept under the keys `flags-` and
+ * `machine-` followed by it.
  */
 function programId(bytes) {
     let hash = 0x811c9dc5;
@@ -607,7 +618,7 @@ function programId(bytes) {
 function loadMachineSettings(id) {
     let saved = null;
     try {
-        saved = JSON.parse(localStorage.getItem(`machine-${id}`));
+        saved = JSON.parse(localStorage.getItem(storageKey(`machine-${id}`)));
     } catch {}
     const settings = {};
     if (Number.isInteger(saved?.quirks)) settings.quirks = saved.quirks & 0x3ff;
@@ -625,9 +636,9 @@ function loadMachineSettings(id) {
 function saveMachineSettings() {
     try {
         if (Object.keys(program.settings).length === 0) {
-            localStorage.removeItem(`machine-${program.id}`);
+            localStorage.removeItem(storageKey(`machine-${program.id}`));
         } else {
-            localStorage.setItem(`machine-${program.id}`, JSON.stringify(program.settings));
+            localStorage.setItem(storageKey(`machine-${program.id}`), JSON.stringify(program.settings));
         }
     } catch {
         // Storage can be off; the settings then last until the page closes.
@@ -1032,7 +1043,7 @@ function flagsView() {
 function restoreFlags() {
     let saved = null;
     try {
-        saved = localStorage.getItem(`flags-${program.id}`);
+        saved = localStorage.getItem(storageKey(`flags-${program.id}`));
     } catch {}
     if (!saved) return;
     const view = flagsView();
@@ -1047,7 +1058,7 @@ function saveFlagsIfChanged() {
     flashSaveLight();
     const hex = Array.from(flagsView(), (byte) => byte.toString(16).padStart(2, "0")).join("");
     try {
-        localStorage.setItem(`flags-${program.id}`, hex);
+        localStorage.setItem(storageKey(`flags-${program.id}`), hex);
     } catch {}
 }
 

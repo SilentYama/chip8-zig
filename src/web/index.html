@@ -8,10 +8,11 @@
     // Pick the theme before the first paint, so the page never flashes in
     // the other one: the one chosen with the theme button if there is one,
     // otherwise the system's light or dark setting. main.js keeps it current.
+    // The key is storageKey("theme") in main.js, written out: change them together.
     (() => {
       let theme = null;
       try {
-        theme = localStorage.getItem("theme");
+        theme = localStorage.getItem("chip8-zig:theme");
       } catch {}
       if (theme !== "light" && theme !== "dark") {
         theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";

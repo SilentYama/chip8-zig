@@ -1,0 +1,49 @@
+# Publishes the browser page on GitHub Pages, at
+# https://silentyama.github.io/chip8-zig/: on every push to main, and on
+# demand from the Actions tab. The repository's Pages source must be set to
+# GitHub Actions.
+name: Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deployment at a time: a newer push waits for the running one to finish.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build the page
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # With no version given, setup-zig installs build.zig.zon's minimum_zig_version.
+      - uses: mlugg/setup-zig@v2
+      # ReleaseSafe keeps the safety checks, so a bug in the core stops the
+      # page with an error instead of corrupting memory, at a fifth of the
+      # Debug module's size.
+      - run: zig build web -Doptimize=ReleaseSafe
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: zig-out/web
+
+  deploy:
+    name: Deploy
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
