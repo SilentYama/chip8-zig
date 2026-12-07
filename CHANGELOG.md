@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-07
+
+CHIP-8 programs now run in the browser too.
+
+### Added
+
+- **Browser version** - `zig build web` builds a page that runs a program loaded from disk, with keyboard and on-screen keypad input, speed control and the buzzer as a real tone.
+
 ## [0.4.1] - 2026-12-07
 
 Internal maintenance only; no user-facing changes.

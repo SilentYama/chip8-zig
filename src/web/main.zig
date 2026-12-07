@@ -1,0 +1,104 @@
+//! Browser frontend, the WebAssembly side: one machine in static memory, and
+//! the functions the page's JavaScript calls to drive it.
+//!
+//! The core never allocates, so neither does this module: the machine and
+//! the ROM buffer are globals, and JavaScript reaches them through pointers
+//! into the module's linear memory. JavaScript owns the clock, the keyboard,
+//! the canvas and the audio, and calls `runFrame` 60 times per second.
+
+const chip8 = @import("chip8");
+
+const Machine = chip8.Machine;
+
+/// The machine the page shows. `load` replaces it with a fresh one.
+var machine: Machine = .init(0);
+
+/// Where JavaScript writes a ROM's bytes before calling `load`.
+var rom_buffer: [Machine.max_rom_size]u8 = undefined;
+
+/// What `runFrame` returns: 0 while the machine runs, otherwise why it
+/// stopped. The values match the messages in the page's JavaScript.
+const Status = enum(u32) {
+    running = 0,
+    invalid_opcode = 1,
+    machine_code_call = 2,
+    stack_overflow = 3,
+    stack_underflow = 4,
+};
+
+/// Address of the ROM buffer, for JavaScript to copy a ROM into.
+export fn romBuffer() [*]u8 {
+    return &rom_buffer;
+}
+
+/// Size of the ROM buffer: the largest ROM that fits in memory.
+export fn romBufferSize() u32 {
+    return rom_buffer.len;
+}
+
+/// Starts a fresh machine with the first `length` bytes of the ROM buffer as
+/// its program and `seed` for its random number generator. Returns false if
+/// `length` is larger than the buffer.
+export fn load(length: u32, seed: u32) bool {
+    if (length > rom_buffer.len) return false;
+    machine = .init(seed);
+    // Cannot fail: `length` fits in the program area, checked above.
+    machine.loadRom(rom_buffer[0..length]) catch unreachable;
+    return true;
+}
+
+/// Runs `instructions` instructions, then ticks the timers once: one 60 Hz
+/// frame. Stops early at a failing instruction, which stays at `pc`.
+export fn runFrame(instructions: u32) Status {
+    for (0..instructions) |_| {
+        machine.step() catch |err| return switch (err) {
+            error.InvalidOpcode => .invalid_opcode,
+            error.MachineCodeCall => .machine_code_call,
+            error.StackOverflow => .stack_overflow,
+            error.StackUnderflow => .stack_underflow,
+        };
+    }
+    machine.tickTimers();
+    return .running;
+}
+
+/// Records that keypad key `key` (0x0-0xF) was pressed or released. Keys
+/// outside that range are ignored.
+export fn setKey(key: u32, pressed: bool) void {
+    if (key > 0xF) return;
+    machine.setKey(@intCast(key), pressed);
+}
+
+/// Address of the screen: `screenWidth() * screenHeight()` bytes, row by row
+/// from the top left corner, 1 for a lit pixel and 0 for an unlit one.
+export fn screen() [*]const u8 {
+    // A bool is one byte holding 0 or 1, so the display reads as bytes.
+    comptime {
+        if (@sizeOf(bool) != 1) @compileError("the screen export needs one byte per pixel");
+    }
+    return @ptrCast(&machine.display);
+}
+
+export fn screenWidth() u32 {
+    return Machine.display_width;
+}
+
+export fn screenHeight() u32 {
+    return Machine.display_height;
+}
+
+/// Whether the buzzer should be sounding right now.
+export fn isBeeping() bool {
+    return machine.isBeeping();
+}
+
+/// The program counter, which a stopped machine leaves on the failing
+/// instruction, for the page's error message.
+export fn pc() u32 {
+    return machine.pc;
+}
+
+/// The instruction at `pc`, for the page's error message.
+export fn opcode() u32 {
+    return machine.fetch().raw();
+}

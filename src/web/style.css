@@ -1,0 +1,198 @@
+/* The page as a kit computer's board: solder-mask green, copper pads for
+   accents and focus, silkscreen-white text, ivory keycaps on the keypad. */
+:root {
+  --board: #1e4a3a;
+  --board-deep: #163a2d;
+  --trace: #2e6450;
+  --copper: #c9a24b;
+  --silk: #e8efe9;
+  --silk-dim: #b4c9bc;
+  --glass: #13201b;
+  --keycap: #ece6d6;
+  --keycap-edge: #b8ae95;
+  --legend: #1f2a24;
+  --legend-dim: #6f6a5c;
+
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--board);
+  color: var(--silk);
+  /* A DIN-style technical face, like the silkscreen on a circuit board.
+     Bahnschrift ships with Windows; the others are close relatives. */
+  font-family: Bahnschrift, "DIN Alternate", "Roboto Condensed", "Arial Narrow", sans-serif;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+main {
+  max-width: 62rem;
+  margin: 0 auto;
+  padding: 2.5rem 1.5rem 3rem;
+}
+
+h1 {
+  margin: 0 0 0.25rem;
+  font-size: 2.25rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+header p {
+  max-width: 38rem;
+  margin: 0 0 2rem;
+  color: var(--silk-dim);
+}
+
+/* Screen and keypad side by side; the keypad drops below on narrow screens. */
+.machine {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2rem;
+  align-items: center;
+}
+
+.screen {
+  padding: 0.75rem;
+  background: var(--board-deep);
+  border: 1px solid var(--trace);
+  border-radius: 0.5rem;
+}
+
+#screen {
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 1;
+  /* The canvas is 64x32 pixels, scaled up by CSS: keep every pixel square. */
+  image-rendering: pixelated;
+  background: var(--glass);
+  border-radius: 0.25rem;
+}
+
+.keypad {
+  display: grid;
+  grid-template-columns: repeat(4, 3.75rem);
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border: 1px dashed var(--trace);
+  border-radius: 0.5rem;
+}
+
+.key {
+  position: relative;
+  height: 3.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.4rem;
+  background: var(--keycap);
+  box-shadow: 0 0.2rem 0 var(--keycap-edge);
+  color: var(--legend);
+  font: inherit;
+  font-size: 1.5rem;
+  font-weight: 600;
+  cursor: pointer;
+  /* Holding a key with a finger must not scroll or select the page. */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* The keyboard key at the same position, small in the corner. */
+.key kbd {
+  position: absolute;
+  right: 0.35rem;
+  bottom: 0.15rem;
+  color: var(--legend-dim);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
+/* A held key sits lower, whether held by pointer or by keyboard. */
+.key[data-held] {
+  background: var(--copper);
+  box-shadow: 0 0.05rem 0 var(--keycap-edge);
+  transform: translateY(0.15rem);
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 1.5rem;
+  align-items: center;
+  margin-top: 1.75rem;
+}
+
+.button {
+  display: inline-block;
+  min-height: 2.5rem;
+  padding: 0.4rem 1rem;
+  border: 1px solid var(--copper);
+  border-radius: 0.4rem;
+  background: transparent;
+  color: var(--silk);
+  font: inherit;
+  cursor: pointer;
+}
+
+.button:hover:not(:disabled) {
+  background: var(--board-deep);
+}
+
+.button:disabled {
+  border-color: var(--trace);
+  color: var(--silk-dim);
+  cursor: default;
+}
+
+/* The file input stays in the page for keyboard and screen reader users,
+   but only its label shows, styled as a button. */
+.load input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.speed {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.step {
+  width: 2.5rem;
+  padding: 0;
+  font-size: 1.25rem;
+}
+
+#speed {
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible,
+.load:focus-within {
+  outline: 2px solid var(--copper);
+  outline-offset: 2px;
+}
+
+.status {
+  min-height: 1.5em;
+  margin: 1.25rem 0 0;
+}
+
+@media (max-width: 46rem) {
+  .machine {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .keypad {
+    justify-self: center;
+  }
+}

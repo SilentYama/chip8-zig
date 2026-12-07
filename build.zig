@@ -53,6 +53,35 @@ pub fn build(b: *std.Build) void {
     const run_step = b.step("run", "Run the desktop frontend (pass the ROM path after --)");
     run_step.dependOn(&run_cmd.step);
 
+    // `zig build web`: the browser frontend, the core compiled to WebAssembly
+    // plus the page that drives it, installed together into `zig-out/web/`.
+    // Browsers do not load WebAssembly into a page opened from a file, so
+    // that folder is meant to be served: `py -m http.server -d zig-out/web`.
+    const wasm_target = b.resolveTargetQuery(.{ .cpu_arch = .wasm32, .os_tag = .freestanding });
+    const web_module = b.createModule(.{
+        .root_source_file = b.path("src/web/main.zig"),
+        .target = wasm_target,
+        .optimize = optimize,
+        .imports = &.{
+            // A module is built for one target, so the browser gets its own
+            // instance of the core, from the same source.
+            .{ .name = "chip8", .module = b.createModule(.{
+                .root_source_file = b.path("src/core/root.zig"),
+                .target = wasm_target,
+                .optimize = optimize,
+            }) },
+        },
+    });
+    const web = addWasm(b, web_module);
+    const web_step = b.step("web", "Build the browser frontend into zig-out/web (serve that folder to open it)");
+    web_step.dependOn(&b.addInstallArtifact(web, .{ .dest_dir = .{ .override = .{ .custom = "web" } } }).step);
+    web_step.dependOn(&b.addInstallDirectory(.{
+        .source_dir = b.path("src/web"),
+        .install_dir = .{ .custom = "web" },
+        .install_subdir = "",
+        .exclude_extensions = &.{".zig"},
+    }).step);
+
     // `zig build test`: compile the `test` blocks of each module into a test
     // executable and run it. The desktop frontend has tests only for its
     // logic, such as the keypad; drawing is checked by running it.
@@ -105,4 +134,15 @@ pub fn build(b: *std.Build) void {
     check_step.dependOn(&core_tests_check.step);
     check_step.dependOn(&desktop_tests_check.step);
     check_step.dependOn(&rom_suite_check.step);
+    check_step.dependOn(&addWasm(b, web_module).step);
+}
+
+/// The browser frontend as a WebAssembly module. It has no `main`: the page
+/// calls its exported functions instead, and `rdynamic` keeps every
+/// `export fn` among the module's exports.
+fn addWasm(b: *std.Build, root_module: *std.Build.Module) *std.Build.Step.Compile {
+    const wasm = b.addExecutable(.{ .name = "chip8", .root_module = root_module });
+    wasm.entry = .disabled;
+    wasm.rdynamic = true;
+    return wasm;
 }

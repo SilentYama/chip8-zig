@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>chip8-zig</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="main.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>chip8-zig</h1>
+      <p>A CHIP-8 emulator written in Zig, running in this page as WebAssembly. Load a program, then play it with the keypad or the keyboard.</p>
+    </header>
+
+    <section class="machine" aria-label="Emulator">
+      <div class="screen">
+        <canvas id="screen" width="64" height="32" role="img" aria-label="CHIP-8 screen"></canvas>
+      </div>
+      <!-- Filled by main.js from its keypad table, which also maps the keyboard. -->
+      <div class="keypad" id="keypad" role="group" aria-label="Keypad"></div>
+    </section>
+
+    <div class="controls">
+      <label class="button load">
+        <input type="file" id="rom-file" accept=".ch8,.c8">
+        Load a program
+      </label>
+      <button type="button" class="button" id="restart" disabled>Restart</button>
+      <div class="speed">
+        <button type="button" class="button step" id="slower" aria-label="Fewer instructions per frame">−</button>
+        <span><output id="speed">11</output> instructions per frame</span>
+        <button type="button" class="button step" id="faster" aria-label="More instructions per frame">+</button>
+      </div>
+    </div>
+
+    <p class="status" id="status" role="status">Load a CHIP-8 program (.ch8) to start.</p>
+  </main>
+</body>
+</html>

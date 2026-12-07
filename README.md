@@ -40,6 +40,14 @@ The CHIP-8 buzzer rings the terminal bell once at the start of each sound, since
 
 `chip8 --headless path/to/rom.ch8` runs the ROM for a fixed number of instructions without the terminal UI, then prints the final screen as text.
 
+### In the browser
+
+`zig build web` builds the browser version into `zig-out/web/`: the emulator compiled to WebAssembly and the page around it.
+Browsers do not run WebAssembly in a page opened as a file, so serve that folder, for example with `py -m http.server -d zig-out/web` (or `python3 -m http.server -d zig-out/web`), and open <http://localhost:8000>.
+
+The page loads a program from disk and plays it with the same keys as the terminal, or with the keypad on the page.
+The buzzer is a real tone there, lasting as long as the program asks.
+
 ## Testing
 
 `zig build test` also runs the ROMs of [Timendus' CHIP-8 test suite](https://github.com/Timendus/chip8-test-suite) and compares the screen each one ends on with a reference in `tests/screens/`.
@@ -54,6 +62,7 @@ After a change that should alter a final screen, `zig build test -Dupdate-screen
 
 - `src/core/` - the emulation core, with no dependency on a window, audio or the operating system, so the same code can back every frontend.
 - `src/desktop/` - the desktop frontend.
+- `src/web/` - the browser frontend: the WebAssembly side in Zig, and the page that drives it.
 - `tests/` - the test ROM suite and its reference screens.
 
 ## References
