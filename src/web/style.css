@@ -4,77 +4,77 @@
    console itself is the same in both, apart from the shell's shade. */
 
 @font-face {
-  font-family: "Press Start 2P";
-  src: url("fonts/PressStart2P-Regular.ttf") format("truetype");
-  font-display: swap;
+    font-family: "Press Start 2P";
+    src: url("fonts/PressStart2P-Regular.ttf") format("truetype");
+    font-display: swap;
 }
 
 @font-face {
-  font-family: "VT323";
-  src: url("fonts/VT323-Regular.ttf") format("truetype");
-  font-display: swap;
+    font-family: "VT323";
+    src: url("fonts/VT323-Regular.ttf") format("truetype");
+    font-display: swap;
 }
 
 /* Light theme. The script in index.html always sets data-theme, to the
    saved choice or the system setting, before the page is drawn. */
 :root {
-  --page: #efe6d2;
-  --text: #2a2320;
-  --muted: #5c5249;
-  --link-hover: #000000;
-  --rule: #2a2320;
-  --dashed: #2a2320;
-  --shell: #e4572e;
+    --page: #efe6d2;
+    --text: #2a2320;
+    --muted: #5c5249;
+    --link-hover: #000000;
+    --rule: #2a2320;
+    --dashed: #2a2320;
+    --shell: #e4572e;
 
-  /* The console's own colours, the same in both themes. */
-  --ink: #2a2320;
-  --bezel-text: #cfc4ad;
-  --light-off: #5c5249;
-  --screen: #2e1d0f;
-  --pixel: #ffbf47;
-  /* XO-CHIP's other two colours: a pixel on the second plane in the shell's
+    /* The console's own colours, the same in both themes. */
+    --ink: #2a2320;
+    --bezel-text: #cfc4ad;
+    --light-off: #5c5249;
+    --screen: #2e1d0f;
+    --pixel: #ffbf47;
+    /* XO-CHIP's other two colours: a pixel on the second plane in the shell's
      orange, one on both planes in the keycaps' cream. */
-  --plane-2: #ff5a36;
-  --plane-both: #efe6d2;
-  --cap: #efe6d2;
-  /* The screen's four colours, by the planes a pixel is lit on: the
+    --plane-2: #ff5a36;
+    --plane-both: #efe6d2;
+    --cap: #efe6d2;
+    /* The screen's four colours, by the planes a pixel is lit on: the
      console's own, unless an XO-CHIP cartridge brings its archive entry's,
      which main.js sets on the console. The lights and keys keep the
      console's amber, whatever colours the program draws in. */
-  --palette-0: var(--screen);
-  --palette-1: var(--pixel);
-  --palette-2: var(--plane-2);
-  --palette-3: var(--plane-both);
+    --palette-0: var(--screen);
+    --palette-1: var(--pixel);
+    --palette-2: var(--plane-2);
+    --palette-3: var(--plane-both);
 
-  --pixel-font: "Press Start 2P", ui-monospace, monospace;
-  --text-font: "VT323", ui-monospace, monospace;
+    --pixel-font: "Press Start 2P", ui-monospace, monospace;
+    --text-font: "VT323", ui-monospace, monospace;
 
-  color-scheme: light;
+    color-scheme: light;
 }
 
 :root[data-theme="dark"] {
-  --page: #16131c;
-  --text: #efe6d2;
-  --muted: #a59cb3;
-  --link-hover: #ffffff;
-  --rule: #3a3346;
-  --dashed: #a59cb3;
-  --shell: #ff5a36;
+    --page: #16131c;
+    --text: #efe6d2;
+    --muted: #a59cb3;
+    --link-hover: #ffffff;
+    --rule: #3a3346;
+    --dashed: #a59cb3;
+    --shell: #ff5a36;
 
-  color-scheme: dark;
+    color-scheme: dark;
 }
 
 * {
-  box-sizing: border-box;
+    box-sizing: border-box;
 }
 
 body {
-  margin: 0;
-  background: var(--page);
-  color: var(--text);
-  font-family: var(--text-font);
-  font-size: 22px;
-  line-height: 1.25;
+    margin: 0;
+    background: var(--page);
+    color: var(--text);
+    font-family: var(--text-font);
+    font-size: 22px;
+    line-height: 1.25;
 }
 
 /* A theme change eases the colours over instead of cutting to them. */
@@ -82,33 +82,33 @@ body,
 .console,
 .cartridge-load,
 .footer {
-  transition:
-    background-color 0.25s ease,
-    color 0.25s ease,
-    border-color 0.25s ease;
+    transition:
+        background-color 0.25s ease,
+        color 0.25s ease,
+        border-color 0.25s ease;
 }
 
 a {
-  color: var(--text);
-  text-decoration: none;
+    color: var(--text);
+    text-decoration: none;
 }
 
 a:hover {
-  color: var(--link-hover);
+    color: var(--link-hover);
 }
 
 :focus-visible {
-  outline: 3px solid var(--text);
-  outline-offset: 3px;
+    outline: 3px solid var(--text);
+    outline-offset: 3px;
 }
 
 .page {
-  display: flex;
-  flex-direction: column;
-  gap: 48px;
-  max-width: 1080px;
-  margin: 0 auto;
-  padding: 40px 24px 56px;
+    display: flex;
+    flex-direction: column;
+    gap: 48px;
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 40px 24px 56px;
 }
 
 /* Quick clicks on the controls, the keys or the cartridges would otherwise
@@ -117,54 +117,54 @@ a:hover {
 .masthead,
 .console,
 .cartridge-grid {
-  user-select: none;
-  -webkit-user-select: none;
+    user-select: none;
+    -webkit-user-select: none;
 }
 
 /* Header */
 
 .masthead {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 20px;
-  align-items: center;
-  justify-content: space-between;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px;
+    align-items: center;
+    justify-content: space-between;
 }
 
 h1 {
-  margin: 0;
-  font-family: var(--pixel-font);
-  font-size: 22px;
-  font-weight: 400;
+    margin: 0;
+    font-family: var(--pixel-font);
+    font-size: 22px;
+    font-weight: 400;
 }
 
 .accent {
-  color: var(--shell);
+    color: var(--shell);
 }
 
 /* Scoped to the masthead: the footer's links are a nav too, but read as text. */
 .masthead nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 20px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px;
 }
 
 .masthead nav a,
 .nav-button {
-  padding: 14px 6px;
-  border: 0;
-  background: none;
-  color: var(--text);
-  font-family: var(--pixel-font);
-  font-size: 11px;
-  text-transform: uppercase;
-  cursor: pointer;
+    padding: 14px 6px;
+    border: 0;
+    background: none;
+    color: var(--text);
+    font-family: var(--pixel-font);
+    font-size: 11px;
+    text-transform: uppercase;
+    cursor: pointer;
 }
 
 /* `.masthead nav a` outranks the plain `a:hover`, so its hover is restated. */
 .masthead nav a:hover,
 .nav-button:hover:not([aria-disabled="true"]) {
-  color: var(--link-hover);
+    color: var(--link-hover);
 }
 
 /* As wide as "Light theme", the longer of its two names, padding included,
@@ -172,144 +172,144 @@ h1 {
    the side the links are lined up on: the left when they go under the name,
    the page's right edge when the header fits on one row, from about 672px. */
 #theme-toggle {
-  min-width: calc(11ch + 12px);
-  text-align: left;
+    min-width: calc(11ch + 12px);
+    text-align: left;
 }
 
 @media (min-width: 680px) {
-  #theme-toggle {
-    text-align: right;
-  }
+    #theme-toggle {
+        text-align: right;
+    }
 }
 
 /* The menu's button: on a phone only, where it stands for the header's
    links and the cartridges (see Phone, at the end). */
 .menu-button {
-  display: none;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--text);
-  cursor: pointer;
+    display: none;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text);
+    cursor: pointer;
 }
 
 /* Machine waits for a program in the slot. */
 .nav-button[aria-disabled="true"] {
-  opacity: 0.55;
-  cursor: default;
+    opacity: 0.55;
+    cursor: default;
 }
 
 /* A tooltip under a header control, saying what the control waits for:
    main.js shows it on hover, on focus and for a moment after a tap. */
 .tip-anchor {
-  position: relative;
-  display: inline-flex;
+    position: relative;
+    display: inline-flex;
 }
 
 .tooltip {
-  position: absolute;
-  top: calc(100% + 4px);
-  right: 0;
-  z-index: 1;
-  width: max-content;
-  max-width: 240px;
-  padding: 8px 10px;
-  background: var(--ink);
-  box-shadow:
-    3px 0 0 0 var(--cap),
-    -3px 0 0 0 var(--cap),
-    0 3px 0 0 var(--cap),
-    0 -3px 0 0 var(--cap);
-  color: var(--cap);
-  font-size: 18px;
-  line-height: 1.2;
-  pointer-events: none;
-  visibility: hidden;
+    position: absolute;
+    top: calc(100% + 4px);
+    right: 0;
+    z-index: 1;
+    width: max-content;
+    max-width: 240px;
+    padding: 8px 10px;
+    background: var(--ink);
+    box-shadow:
+        3px 0 0 0 var(--cap),
+        -3px 0 0 0 var(--cap),
+        0 3px 0 0 var(--cap),
+        0 -3px 0 0 var(--cap);
+    color: var(--cap);
+    font-size: 18px;
+    line-height: 1.2;
+    pointer-events: none;
+    visibility: hidden;
 }
 
 .tooltip[data-shown] {
-  visibility: visible;
+    visibility: visible;
 }
 
 /* Console */
 
 .machine {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
 }
 
 /* Box shadows draw the pixel outline: one per side leaves the corners
    notched, and the deeper one at the bottom gives the shell its thickness. */
 .console {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  /* Room for the bottom shadow, which takes no space of its own. */
-  margin-bottom: 18px;
-  padding: 28px 28px 20px;
-  background: var(--shell);
-  box-shadow:
-    6px 0 0 0 var(--ink),
-    -6px 0 0 0 var(--ink),
-    0 6px 0 0 var(--ink),
-    0 -6px 0 0 var(--ink),
-    0 18px 0 0 var(--ink);
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    /* Room for the bottom shadow, which takes no space of its own. */
+    margin-bottom: 18px;
+    padding: 28px 28px 20px;
+    background: var(--shell);
+    box-shadow:
+        6px 0 0 0 var(--ink),
+        -6px 0 0 0 var(--ink),
+        0 6px 0 0 var(--ink),
+        0 -6px 0 0 var(--ink),
+        0 18px 0 0 var(--ink);
 }
 
 .console-main {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 28px;
-  align-items: stretch;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 28px;
+    align-items: stretch;
 }
 
 .bezel {
-  display: flex;
-  flex: 999 1 520px;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
-  padding: 20px 24px 16px;
-  background: var(--ink);
+    display: flex;
+    flex: 999 1 520px;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+    padding: 20px 24px 16px;
+    background: var(--ink);
 }
 
 /* On a narrow screen the label above the screen goes under the lights, whole. */
 .bezel-label {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  justify-content: space-between;
-  margin: 0;
-  color: var(--bezel-text);
-  font-family: var(--pixel-font);
-  font-size: 9px;
-  text-transform: uppercase;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    justify-content: space-between;
+    margin: 0;
+    color: var(--bezel-text);
+    font-family: var(--pixel-font);
+    font-size: 9px;
+    text-transform: uppercase;
 }
 
 /* The tagline sits in the middle, or on the right with the palette beside it. */
 .bezel-caption {
-  align-items: center;
-  justify-content: center;
+    align-items: center;
+    justify-content: center;
 }
 
 .bezel-caption:has(.palette:not([hidden])) {
-  justify-content: space-between;
+    justify-content: space-between;
 }
 
 .lights {
-  display: flex;
-  gap: 20px;
+    display: flex;
+    gap: 20px;
 }
 
 .light,
 #screen-label {
-  white-space: nowrap;
+    white-space: nowrap;
 }
 
 /* The power and save lights, square pixels: dim when off, lit in the
@@ -317,94 +317,94 @@ h1 {
    the program saves its flags. Drawn in CSS because the pixel font has no
    round dot. */
 .light::before {
-  content: "";
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  margin-right: 8px;
-  background: var(--light-off);
+    content: "";
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    margin-right: 8px;
+    background: var(--light-off);
 }
 
 .light[data-on]::before {
-  background: var(--pixel);
+    background: var(--pixel);
 }
 
 .palette {
-  display: flex;
-  gap: 10px;
-  align-items: center;
+    display: flex;
+    gap: 10px;
+    align-items: center;
 }
 
 /* The display above would show it even when hidden. */
 .palette[hidden] {
-  display: none;
+    display: none;
 }
 
 .swatches {
-  display: flex;
-  gap: 6px;
+    display: flex;
+    gap: 6px;
 }
 
 /* The screen's colours, by the planes a pixel is lit on. */
 .swatches span {
-  width: 10px;
-  height: 10px;
-  box-shadow: 0 0 0 2px var(--light-off);
+    width: 10px;
+    height: 10px;
+    box-shadow: 0 0 0 2px var(--light-off);
 }
 
 .swatches span:nth-child(1) {
-  background: var(--palette-0);
+    background: var(--palette-0);
 }
 
 .swatches span:nth-child(2) {
-  background: var(--palette-1);
+    background: var(--palette-1);
 }
 
 .swatches span:nth-child(3) {
-  background: var(--palette-2);
+    background: var(--palette-2);
 }
 
 .swatches span:nth-child(4) {
-  background: var(--palette-3);
+    background: var(--palette-3);
 }
 
 .screen {
-  position: relative;
-  background: var(--palette-0);
+    position: relative;
+    background: var(--palette-0);
 }
 
 /* The screen holds the keyboard while a program plays. On the dark bezel the
    usual outline, in the text colour, would not show in the light theme. */
 .screen:focus-visible {
-  outline-color: var(--pixel);
+    outline-color: var(--pixel);
 }
 
 #screen {
-  display: block;
-  width: 100%;
-  aspect-ratio: 2 / 1;
-  /* The canvas is 64x32 pixels, scaled up by CSS: keep every pixel square. */
-  image-rendering: pixelated;
+    display: block;
+    width: 100%;
+    aspect-ratio: 2 / 1;
+    /* The canvas is 64x32 pixels, scaled up by CSS: keep every pixel square. */
+    image-rendering: pixelated;
 }
 
 /* Faint vertical lines over the picture, like the mask of an old screen: one
    at the left edge of each of the 128 columns of hires pixels, so the lines
    keep in step with the pixels at any size instead of beating against them. */
 .screen::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: repeating-linear-gradient(90deg, rgb(0 0 0 / 18%) 0 1px, transparent 1px calc(100% / 128));
-  pointer-events: none;
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(90deg, rgb(0 0 0 / 18%) 0 1px, transparent 1px calc(100% / 128));
+    pointer-events: none;
 }
 
 .keypad-area {
-  display: flex;
-  flex: 1 1 260px;
-  flex-direction: column;
-  gap: 14px;
-  align-items: center;
-  justify-content: center;
+    display: flex;
+    flex: 1 1 260px;
+    flex-direction: column;
+    gap: 14px;
+    align-items: center;
+    justify-content: center;
 }
 
 /* On a tablet held upright the screen and the keypad both give up some
@@ -413,914 +413,914 @@ h1 {
    744. Narrower, the screen beside the keypad would come out smaller than
    above it, so the keypad goes under the screen. */
 @media (max-width: 900px) {
-  .bezel {
-    flex-basis: 380px;
-  }
+    .bezel {
+        flex-basis: 380px;
+    }
 
-  .keypad-area {
-    flex-basis: 224px;
-  }
+    .keypad-area {
+        flex-basis: 224px;
+    }
 }
 
 .console-label {
-  color: var(--ink);
-  font-family: var(--pixel-font);
-  font-size: 10px;
-  text-transform: uppercase;
+    color: var(--ink);
+    font-family: var(--pixel-font);
+    font-size: 10px;
+    text-transform: uppercase;
 }
 
 .keypad {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-  width: 100%;
-  max-width: 260px;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+    width: 100%;
+    max-width: 260px;
 }
 
 .key {
-  position: relative;
-  height: 54px;
-  padding: 0;
-  border: 0;
-  background: var(--cap);
-  box-shadow: 0 6px 0 0 var(--ink);
-  color: var(--ink);
-  font-family: var(--pixel-font);
-  font-size: 14px;
-  cursor: pointer;
-  /* Holding a key with a finger must not scroll or select the page. */
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
+    position: relative;
+    height: 54px;
+    padding: 0;
+    border: 0;
+    background: var(--cap);
+    box-shadow: 0 6px 0 0 var(--ink);
+    color: var(--ink);
+    font-family: var(--pixel-font);
+    font-size: 14px;
+    cursor: pointer;
+    /* Holding a key with a finger must not scroll or select the page. */
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
 }
 
 /* A to F, the keys past the decimal digits, are dark. */
 .key-letter {
-  background: var(--ink);
-  color: var(--cap);
+    background: var(--ink);
+    color: var(--cap);
 }
 
 /* The keyboard key at the same position, small in the corner. */
 .key kbd {
-  position: absolute;
-  right: 4px;
-  bottom: 2px;
-  font-family: var(--text-font);
-  font-size: 15px;
-  opacity: 0.75;
+    position: absolute;
+    right: 4px;
+    bottom: 2px;
+    font-family: var(--text-font);
+    font-size: 15px;
+    opacity: 0.75;
 }
 
 /* A held key sinks onto its shadow and lights up in the screen's amber,
    whether it is held by pointer or by keyboard. */
 .key[data-held] {
-  background: var(--pixel);
-  box-shadow: 0 2px 0 0 var(--ink);
-  color: var(--ink);
-  transform: translateY(4px);
+    background: var(--pixel);
+    box-shadow: 0 2px 0 0 var(--ink);
+    color: var(--ink);
+    transform: translateY(4px);
 }
 
 .console-controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 20px;
-  align-items: center;
-  justify-content: space-between;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px;
+    align-items: center;
+    justify-content: space-between;
 }
 
 /* Slot above speed: one column as wide as the wider readout, with rows of
    equal height. The stack is taller than the buttons; the console's smaller
    gap and bottom padding make up for it, so the console keeps its height. */
 .readouts {
-  display: grid;
-  grid-auto-rows: 1fr;
-  gap: 6px;
+    display: grid;
+    grid-auto-rows: 1fr;
+    gap: 6px;
 }
 
 .readout {
-  display: flex;
-  gap: 14px;
-  align-items: center;
-  min-height: 24px;
-  padding: 0 12px;
-  background: var(--ink);
-  color: var(--cap);
-  line-height: 1;
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    min-height: 24px;
+    padding: 0 12px;
+    background: var(--ink);
+    color: var(--cap);
+    line-height: 1;
 }
 
 /* As wide as the longest label, so the values start in one column. */
 .readout-label {
-  min-width: 5ch;
-  color: var(--bezel-text);
-  font-family: var(--pixel-font);
-  font-size: 9px;
-  text-transform: uppercase;
+    min-width: 5ch;
+    color: var(--bezel-text);
+    font-family: var(--pixel-font);
+    font-size: 9px;
+    text-transform: uppercase;
 }
 
 .readout-value {
-  font-family: var(--pixel-font);
-  font-size: 11px;
-  text-transform: uppercase;
+    font-family: var(--pixel-font);
+    font-size: 11px;
+    text-transform: uppercase;
 }
 
 /* A long program name is cut short rather than widening the column. */
 #slot {
-  max-width: 20ch;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+    max-width: 20ch;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .speed-step {
-  padding: 0 6px;
-  line-height: 1;
-  border: 0;
-  background: none;
-  color: var(--cap);
-  font-family: var(--pixel-font);
-  font-size: 11px;
-  cursor: pointer;
+    padding: 0 6px;
+    line-height: 1;
+    border: 0;
+    background: none;
+    color: var(--cap);
+    font-family: var(--pixel-font);
+    font-size: 11px;
+    cursor: pointer;
 }
 
 .speed-step:focus-visible {
-  outline-color: var(--pixel);
+    outline-color: var(--pixel);
 }
 
 /* Equal columns, each as wide as the widest button: Run and Reset match,
    and the switch between Run and Pause never resizes the row. */
 .button-row {
-  display: grid;
-  grid-auto-columns: 1fr;
-  grid-auto-flow: column;
-  gap: 16px;
+    display: grid;
+    grid-auto-columns: 1fr;
+    grid-auto-flow: column;
+    gap: 16px;
 }
 
 .pixel-button {
-  padding: 14px 16px;
-  border: 0;
-  background: var(--cap);
-  box-shadow: 0 6px 0 0 var(--ink);
-  color: var(--ink);
-  font-family: var(--pixel-font);
-  font-size: 10px;
-  text-transform: uppercase;
-  cursor: pointer;
+    padding: 14px 16px;
+    border: 0;
+    background: var(--cap);
+    box-shadow: 0 6px 0 0 var(--ink);
+    color: var(--ink);
+    font-family: var(--pixel-font);
+    font-size: 10px;
+    text-transform: uppercase;
+    cursor: pointer;
 }
 
 .pixel-button:active:not(:disabled) {
-  box-shadow: 0 2px 0 0 var(--ink);
-  transform: translateY(4px);
+    box-shadow: 0 2px 0 0 var(--ink);
+    transform: translateY(4px);
 }
 
 .pixel-button:disabled {
-  opacity: 0.55;
-  cursor: default;
+    opacity: 0.55;
+    cursor: default;
 }
 
 /* The speaker grill, which is also the sound switch, with its state above it. */
 .sound {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  align-items: center;
-  padding: 4px;
-  border: 0;
-  background: none;
-  color: var(--ink);
-  font-family: var(--pixel-font);
-  font-size: 9px;
-  text-transform: uppercase;
-  cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    align-items: center;
+    padding: 4px;
+    border: 0;
+    background: none;
+    color: var(--ink);
+    font-family: var(--pixel-font);
+    font-size: 9px;
+    text-transform: uppercase;
+    cursor: pointer;
 }
 
 /* As wide as "Sound off", so switching never moves the buttons beside it. */
 #sound-state {
-  min-width: 9ch;
-  text-align: center;
+    min-width: 9ch;
+    text-align: center;
 }
 
 .grill {
-  display: grid;
-  grid-template-columns: repeat(6, 8px);
-  gap: 6px;
+    display: grid;
+    grid-template-columns: repeat(6, 8px);
+    gap: 6px;
 }
 
 .grill span {
-  width: 8px;
-  height: 8px;
-  background: var(--ink);
+    width: 8px;
+    height: 8px;
+    background: var(--ink);
 }
 
 /* While the buzzer can be heard, the grill lights up in the screen's amber. */
 .grill[data-sounding] span {
-  background: var(--pixel);
+    background: var(--pixel);
 }
 
 .status {
-  min-height: 1.25em;
-  margin: 0;
-  color: var(--muted);
+    min-height: 1.25em;
+    margin: 0;
+    color: var(--muted);
 }
 
 /* Cartridges */
 
 .cartridges {
-  display: flex;
-  flex-direction: column;
-  gap: 36px;
+    display: flex;
+    flex-direction: column;
+    gap: 36px;
 }
 
 /* A shelf per platform: its name and what the platform adds over a dotted
    rule, then its cartridges. */
 .shelf {
-  display: flex;
-  flex-direction: column;
-  gap: 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
 }
 
 .shelf-head {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 18px;
-  align-items: baseline;
-  padding-bottom: 12px;
-  border-bottom: 4px dotted var(--rule);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 18px;
+    align-items: baseline;
+    padding-bottom: 12px;
+    border-bottom: 4px dotted var(--rule);
 }
 
 .shelf-head span {
-  color: var(--muted);
+    color: var(--muted);
 }
 
 .cartridges-head {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  align-items: baseline;
-  justify-content: space-between;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: baseline;
+    justify-content: space-between;
 }
 
 h2,
 h3 {
-  margin: 0;
-  font-family: var(--pixel-font);
-  font-size: 14px;
-  font-weight: 400;
-  text-transform: uppercase;
+    margin: 0;
+    font-family: var(--pixel-font);
+    font-size: 14px;
+    font-weight: 400;
+    text-transform: uppercase;
 }
 
 h3 {
-  font-size: 11px;
+    font-size: 11px;
 }
 
 .cartridges-head span {
-  color: var(--muted);
+    color: var(--muted);
 }
 
 /* Five to a row, fewer on narrower screens. Rows are of equal height, so
    every cartridge matches whatever row it lands in. */
 .cartridge-grid {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  grid-auto-rows: 1fr;
-  gap: 28px 20px;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-auto-rows: 1fr;
+    gap: 28px 20px;
 }
 
 @media (max-width: 900px) {
-  .cartridge-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
+    .cartridge-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
 }
 
 @media (max-width: 520px) {
-  .cartridge-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+    .cartridge-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
 }
 
 /* A cartridge: a coloured shell under a narrower lip, both outlined in
    pixels like the console, with a paper label and a row of contact dots.
    Its colour comes from --cartridge, set per cartridge by main.js. */
 .cartridge {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--ink);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ink);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
 }
 
 .cartridge-lip {
-  height: 12px;
-  margin: 0 16px;
-  background: var(--cartridge);
-  box-shadow:
-    0 -4px 0 0 var(--ink),
-    4px 0 0 0 var(--ink),
-    -4px 0 0 0 var(--ink);
+    height: 12px;
+    margin: 0 16px;
+    background: var(--cartridge);
+    box-shadow:
+        0 -4px 0 0 var(--ink),
+        4px 0 0 0 var(--ink),
+        -4px 0 0 0 var(--ink);
 }
 
 /* The body and its label take up the height the grid row gives the
    cartridge, so a title on two lines does not leave its neighbours shorter. */
 .cartridge-body {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 10px;
-  padding: 12px;
-  background: var(--cartridge);
-  box-shadow:
-    4px 0 0 0 var(--ink),
-    -4px 0 0 0 var(--ink),
-    0 4px 0 0 var(--ink),
-    0 10px 0 0 var(--ink);
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px;
+    background: var(--cartridge);
+    box-shadow:
+        4px 0 0 0 var(--ink),
+        -4px 0 0 0 var(--ink),
+        0 4px 0 0 var(--ink),
+        0 10px 0 0 var(--ink);
 }
 
 .cartridge-label {
-  flex: 1;
-  padding: 10px 8px;
-  background: var(--cap);
-  font-family: var(--pixel-font);
-  font-size: 9px;
-  line-height: 1.6;
-  text-transform: uppercase;
+    flex: 1;
+    padding: 10px 8px;
+    background: var(--cap);
+    font-family: var(--pixel-font);
+    font-size: 9px;
+    line-height: 1.6;
+    text-transform: uppercase;
 }
 
 /* The foot of the body: the contact dots, and an XO-CHIP cartridge's four
    colours on the right. */
 .cartridge-foot {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  justify-content: space-between;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
 }
 
 .cartridge-dots,
 .cartridge-palette {
-  display: flex;
-  gap: 4px;
+    display: flex;
+    gap: 4px;
 }
 
 .cartridge-dots span {
-  width: 8px;
-  height: 8px;
-  background: var(--ink);
+    width: 8px;
+    height: 8px;
+    background: var(--ink);
 }
 
 .cartridge-palette {
-  gap: 6px;
-  padding-right: 2px;
+    gap: 6px;
+    padding-right: 2px;
 }
 
 /* Colours set per swatch by main.js, outlined so a dark one shows on any shell. */
 .cartridge-palette span {
-  width: 8px;
-  height: 8px;
-  box-shadow: 0 0 0 2px var(--ink);
+    width: 8px;
+    height: 8px;
+    box-shadow: 0 0 0 2px var(--ink);
 }
 
 /* The cartridge in the slot has its first dot lit, like the power light. */
 .cartridge[aria-pressed="true"] .cartridge-dots span:first-child {
-  background: var(--pixel);
+    background: var(--pixel);
 }
 
 .cartridges-note {
-  max-width: 44rem;
-  margin: 0;
-  color: var(--muted);
+    max-width: 44rem;
+    margin: 0;
+    color: var(--muted);
 }
 
 /* A link inside a sentence needs more than its colour to stand out. */
 .cartridges-note a {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+    text-decoration: underline;
+    text-underline-offset: 3px;
 }
 
 .cartridge-load {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 100px;
-  border: 4px dashed var(--dashed);
-  color: var(--dashed);
-  font-family: var(--pixel-font);
-  font-size: 10px;
-  line-height: 1.8;
-  text-align: center;
-  text-transform: uppercase;
-  cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100px;
+    border: 4px dashed var(--dashed);
+    color: var(--dashed);
+    font-family: var(--pixel-font);
+    font-size: 10px;
+    line-height: 1.8;
+    text-align: center;
+    text-transform: uppercase;
+    cursor: pointer;
 }
 
 .cartridge-load:hover {
-  color: var(--text);
-  border-color: var(--text);
+    color: var(--text);
+    border-color: var(--text);
 }
 
 .cartridge-load:focus-within {
-  outline: 3px solid var(--text);
-  outline-offset: 3px;
+    outline: 3px solid var(--text);
+    outline-offset: 3px;
 }
 
 /* The file input stays in the page for keyboard and screen reader users,
    but only its label shows. */
 .cartridge-load input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
 }
 
 /* Machine dialog: a panel of the console's ink, outlined in its cream, over
    the page, which darkens behind it. */
 
 .machine-dialog {
-  width: min(760px, calc(100% - 48px));
-  max-height: calc(100% - 48px);
-  padding: 26px 28px 28px;
-  overflow: auto;
-  border: 0;
-  background: var(--ink);
-  box-shadow:
-    6px 0 0 0 var(--cap),
-    -6px 0 0 0 var(--cap),
-    0 6px 0 0 var(--cap),
-    0 -6px 0 0 var(--cap);
-  color: var(--cap);
-  font-family: var(--text-font);
-  font-size: 22px;
-  line-height: 1.25;
+    width: min(760px, calc(100% - 48px));
+    max-height: calc(100% - 48px);
+    padding: 26px 28px 28px;
+    overflow: auto;
+    border: 0;
+    background: var(--ink);
+    box-shadow:
+        6px 0 0 0 var(--cap),
+        -6px 0 0 0 var(--cap),
+        0 6px 0 0 var(--cap),
+        0 -6px 0 0 var(--cap);
+    color: var(--cap);
+    font-family: var(--text-font);
+    font-size: 22px;
+    line-height: 1.25;
 }
 
 .machine-dialog::backdrop {
-  background: rgb(12 10 16 / 74%);
+    background: rgb(12 10 16 / 74%);
 }
 
 /* On the dark panel the usual outline, in the text colour, would not show in the light theme. */
 .machine-dialog :focus-visible {
-  outline-color: var(--pixel);
+    outline-color: var(--pixel);
 }
 
 .machine-form {
-  display: flex;
-  flex-direction: column;
-  gap: 26px;
+    display: flex;
+    flex-direction: column;
+    gap: 26px;
 }
 
 .dialog-head {
-  display: flex;
-  gap: 16px;
-  align-items: flex-start;
-  justify-content: space-between;
+    display: flex;
+    gap: 16px;
+    align-items: flex-start;
+    justify-content: space-between;
 }
 
 .dialog-title {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
 }
 
 .dialog-title p,
 .dialog-section p {
-  margin: 0;
-  color: var(--bezel-text);
+    margin: 0;
+    color: var(--bezel-text);
 }
 
 .dialog-close {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 0;
-  background: var(--cap);
-  box-shadow: 0 4px 0 0 #000000;
-  color: var(--ink);
-  cursor: pointer;
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    background: var(--cap);
+    box-shadow: 0 4px 0 0 #000000;
+    color: var(--ink);
+    cursor: pointer;
 }
 
 .dialog-columns {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 26px 40px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 26px 40px;
 }
 
 .dialog-columns > :first-child {
-  flex: 1 1 320px;
+    flex: 1 1 320px;
 }
 
 .dialog-columns > :last-child {
-  flex: 1 1 240px;
+    flex: 1 1 240px;
 }
 
 .dialog-section {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
 }
 
 .dialog-label {
-  margin: 0;
-  padding: 0;
-  color: var(--bezel-text);
-  font-family: var(--pixel-font);
-  font-size: 9px;
-  text-transform: uppercase;
+    margin: 0;
+    padding: 0;
+    color: var(--bezel-text);
+    font-family: var(--pixel-font);
+    font-size: 9px;
+    text-transform: uppercase;
 }
 
 /* A fieldset's legend takes no part in the gap, so it brings its own. */
 legend.dialog-label {
-  margin-bottom: 12px;
+    margin-bottom: 12px;
 }
 
 .dialog-section select {
-  align-self: flex-start;
-  max-width: 100%;
-  padding: 8px 12px;
-  border: 0;
-  background: var(--cap);
-  color: var(--ink);
-  font-family: var(--text-font);
-  font-size: 22px;
+    align-self: flex-start;
+    max-width: 100%;
+    padding: 8px 12px;
+    border: 0;
+    background: var(--cap);
+    color: var(--ink);
+    font-family: var(--text-font);
+    font-size: 22px;
 }
 
 .dialog-section details {
-  color: var(--bezel-text);
+    color: var(--bezel-text);
 }
 
 .dialog-section summary {
-  cursor: pointer;
+    cursor: pointer;
 }
 
 .quirk-list,
 .colour-list {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px 18px;
-  color: var(--cap);
-  font-size: 20px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 18px;
+    color: var(--cap);
+    font-size: 20px;
 }
 
 .quirk-list {
-  margin-top: 10px;
+    margin-top: 10px;
 }
 
 .colour-list {
-  gap: 10px 16px;
+    gap: 10px 16px;
 }
 
 .quirk-list label,
 .colour-list label {
-  display: flex;
-  gap: 10px;
-  align-items: center;
+    display: flex;
+    gap: 10px;
+    align-items: center;
 }
 
 .quirk-list input {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  margin: 0;
-  accent-color: var(--pixel);
+    flex: none;
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    accent-color: var(--pixel);
 }
 
 .colour-list input {
-  flex: none;
-  width: 36px;
-  height: 28px;
-  padding: 0;
-  border: 2px solid var(--light-off);
-  background: none;
-  cursor: pointer;
+    flex: none;
+    width: 36px;
+    height: 28px;
+    padding: 0;
+    border: 2px solid var(--light-off);
+    background: none;
+    cursor: pointer;
 }
 
 .dialog-note {
-  font-size: 20px;
+    font-size: 20px;
 }
 
 .dialog-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
 }
 
 /* The console's buttons sit on its ink as a shadow, which the panel is made of. */
 .dialog-buttons .pixel-button {
-  box-shadow: 0 6px 0 0 #000000;
+    box-shadow: 0 6px 0 0 #000000;
 }
 
 .dialog-buttons .pixel-button:active {
-  box-shadow: 0 2px 0 0 #000000;
+    box-shadow: 0 2px 0 0 #000000;
 }
 
 .dialog-primary {
-  background: var(--pixel);
+    background: var(--pixel);
 }
 
 @media (max-width: 520px) {
-  .quirk-list,
-  .colour-list {
-    grid-template-columns: minmax(0, 1fr);
-  }
+    .quirk-list,
+    .colour-list {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }
 
 /* The phone's menu: the whole screen in the console's ink, the cartridges by
    platform scrolling between the head and the foot. */
 
 .menu-dialog {
-  width: 100%;
-  max-width: none;
-  height: 100%;
-  max-height: none;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: var(--ink);
-  color: var(--cap);
-  font-family: var(--text-font);
-  font-size: 20px;
-  line-height: 1.25;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: var(--ink);
+    color: var(--cap);
+    font-family: var(--text-font);
+    font-size: 20px;
+    line-height: 1.25;
 }
 
 .menu-dialog :focus-visible {
-  outline-color: var(--pixel);
+    outline-color: var(--pixel);
 }
 
 .menu {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-  height: 100%;
-  padding: 12px 20px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    height: 100%;
+    padding: 12px 20px 20px;
 }
 
 .menu-head {
-  display: flex;
-  gap: 12px;
-  align-items: center;
+    display: flex;
+    gap: 12px;
+    align-items: center;
 }
 
 .menu-title {
-  font-family: var(--pixel-font);
-  font-size: 16px;
+    font-family: var(--pixel-font);
+    font-size: 16px;
 }
 
 .menu-body {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  gap: 16px;
-  min-height: 0;
-  overflow-y: auto;
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 16px;
+    min-height: 0;
+    overflow-y: auto;
 }
 
 .menu-load {
-  position: relative;
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  min-height: 48px;
-  border: 3px dashed var(--bezel-text);
-  color: var(--bezel-text);
-  font-family: var(--pixel-font);
-  font-size: 9px;
-  text-transform: uppercase;
-  cursor: pointer;
+    position: relative;
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    min-height: 48px;
+    border: 3px dashed var(--bezel-text);
+    color: var(--bezel-text);
+    font-family: var(--pixel-font);
+    font-size: 9px;
+    text-transform: uppercase;
+    cursor: pointer;
 }
 
 .menu-load:focus-within {
-  outline: 3px solid var(--pixel);
-  outline-offset: 3px;
+    outline: 3px solid var(--pixel);
+    outline-offset: 3px;
 }
 
 /* Like the load slot on the page: in the page for the keyboard, unseen. */
 .menu-load input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
 }
 
 .menu-shelves {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
 }
 
 /* A shelf's name, the number of its cartridges and an arrow that turns down
    while it is open. */
 .menu-shelf-toggle {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  min-height: 44px;
-  padding: 0;
-  border: 0;
-  border-bottom: 3px dotted var(--light-off);
-  background: none;
-  color: var(--cap);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    border-bottom: 3px dotted var(--light-off);
+    background: none;
+    color: var(--cap);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
 }
 
 .menu-shelf-name {
-  font-family: var(--pixel-font);
-  font-size: 10px;
+    font-family: var(--pixel-font);
+    font-size: 10px;
 }
 
 .menu-shelf-count {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  color: var(--bezel-text);
-  font-size: 18px;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    color: var(--bezel-text);
+    font-size: 18px;
 }
 
 .menu-shelf-toggle[aria-expanded="true"] svg {
-  transform: rotate(90deg);
+    transform: rotate(90deg);
 }
 
 .menu-cartridges {
-  display: flex;
-  flex-direction: column;
-  padding-top: 4px;
+    display: flex;
+    flex-direction: column;
+    padding-top: 4px;
 }
 
 /* The display above would show a closed shelf's list. */
 .menu-cartridges[hidden] {
-  display: none;
+    display: none;
 }
 
 .menu-cartridge {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  width: 100%;
-  min-height: 46px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--cap);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    width: 100%;
+    min-height: 46px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--cap);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
 }
 
 /* A cartridge drawn small: its shell's colour, from --cartridge, around a paper label. */
 .mini-cartridge {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  width: 30px;
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    width: 30px;
 }
 
 .mini-cartridge::before {
-  content: "";
-  height: 4px;
-  margin: 0 6px;
-  background: var(--cartridge);
+    content: "";
+    height: 4px;
+    margin: 0 6px;
+    background: var(--cartridge);
 }
 
 .mini-cartridge::after {
-  content: "";
-  height: 7px;
-  border: solid var(--cartridge);
-  border-width: 3px 4px 6px;
-  background: var(--cap);
+    content: "";
+    height: 7px;
+    border: solid var(--cartridge);
+    border-width: 3px 4px 6px;
+    background: var(--cap);
 }
 
 .menu-cartridge-text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
 }
 
 .menu-cartridge-title {
-  font-family: var(--pixel-font);
-  font-size: 9px;
-  text-transform: uppercase;
+    font-family: var(--pixel-font);
+    font-size: 9px;
+    text-transform: uppercase;
 }
 
 .menu-cartridge-authors {
-  color: var(--bezel-text);
-  font-size: 17px;
+    color: var(--bezel-text);
+    font-size: 17px;
 }
 
 /* The cartridge in the slot says so, with a lit square like the power light. */
 .menu-in-slot {
-  display: flex;
-  flex: none;
-  gap: 6px;
-  align-items: center;
-  margin-left: auto;
-  color: var(--pixel);
-  font-family: var(--pixel-font);
-  font-size: 7px;
-  text-transform: uppercase;
+    display: flex;
+    flex: none;
+    gap: 6px;
+    align-items: center;
+    margin-left: auto;
+    color: var(--pixel);
+    font-family: var(--pixel-font);
+    font-size: 7px;
+    text-transform: uppercase;
 }
 
 .menu-in-slot::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  background: var(--pixel);
+    content: "";
+    width: 6px;
+    height: 6px;
+    background: var(--pixel);
 }
 
 .menu-in-slot[hidden] {
-  display: none;
+    display: none;
 }
 
 /* An XO-CHIP cartridge's four colours, on the right unless it is in the slot. */
 .menu-cartridge .cartridge-palette {
-  flex: none;
-  margin-left: auto;
+    flex: none;
+    margin-left: auto;
 }
 
 .menu-in-slot:not([hidden]) + .cartridge-palette {
-  display: none;
+    display: none;
 }
 
 .menu-cartridge .cartridge-palette span {
-  box-shadow: 0 0 0 2px var(--light-off);
+    box-shadow: 0 0 0 2px var(--light-off);
 }
 
 .menu-foot {
-  display: flex;
-  flex-direction: column;
-  padding-top: 10px;
-  border-top: 3px dotted var(--light-off);
+    display: flex;
+    flex-direction: column;
+    padding-top: 10px;
+    border-top: 3px dotted var(--light-off);
 }
 
 .menu-item {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  min-height: 44px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--cap);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--cap);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
 }
 
 .menu-item-name {
-  font-family: var(--pixel-font);
-  font-size: 10px;
-  text-transform: uppercase;
+    font-family: var(--pixel-font);
+    font-size: 10px;
+    text-transform: uppercase;
 }
 
 .menu-item-note {
-  color: var(--bezel-text);
-  font-size: 18px;
+    color: var(--bezel-text);
+    font-size: 18px;
 }
 
 .menu-item[aria-disabled="true"] {
-  cursor: default;
+    cursor: default;
 }
 
 .menu-item[aria-disabled="true"] .menu-item-name {
-  opacity: 0.55;
+    opacity: 0.55;
 }
 
 /* Footer */
 
 .footer {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  justify-content: space-between;
-  padding-top: 24px;
-  border-top: 4px dotted var(--rule);
-  color: var(--muted);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    justify-content: space-between;
+    padding-top: 24px;
+    border-top: 4px dotted var(--rule);
+    color: var(--muted);
 }
 
 .footer-links {
-  display: flex;
-  gap: 20px;
+    display: flex;
+    gap: 20px;
 }
 
 .footer-links a {
-  color: var(--muted);
-  text-decoration: underline;
-  text-underline-offset: 3px;
+    color: var(--muted);
+    text-decoration: underline;
+    text-underline-offset: 3px;
 }
 
 .footer-links a:hover {
-  color: var(--text);
+    color: var(--text);
 }
 
 /* Phone: the console alone, sized for thumbs. The header's links and the
@@ -1329,156 +1329,156 @@ legend.dialog-label {
    above and each readout below across the width, with speed steps as large
    as a fingertip. */
 @media (max-width: 600px) {
-  .page {
-    gap: 16px;
-    padding: 12px 16px 40px;
-  }
+    .page {
+        gap: 16px;
+        padding: 12px 16px 40px;
+    }
 
-  .masthead {
-    flex-wrap: nowrap;
-    gap: 8px;
-    justify-content: flex-start;
-  }
+    .masthead {
+        flex-wrap: nowrap;
+        gap: 8px;
+        justify-content: flex-start;
+    }
 
-  .menu-button {
-    display: flex;
-  }
+    .menu-button {
+        display: flex;
+    }
 
-  .masthead h1 {
-    font-size: 16px;
-  }
+    .masthead h1 {
+        font-size: 16px;
+    }
 
-  .masthead nav,
-  .cartridges {
-    display: none;
-  }
+    .masthead nav,
+    .cartridges {
+        display: none;
+    }
 
-  .console {
-    gap: 14px;
-    padding: 14px;
-  }
+    .console {
+        gap: 14px;
+        padding: 14px;
+    }
 
-  .console-main {
-    gap: 14px;
-  }
+    .console-main {
+        gap: 14px;
+    }
 
-  .bezel {
-    padding: 10px 12px;
-  }
+    .bezel {
+        padding: 10px 12px;
+    }
 
-  /* The keys say what they are without it. */
-  #keypad-label {
-    display: none;
-  }
+    /* The keys say what they are without it. */
+    #keypad-label {
+        display: none;
+    }
 
-  .keypad {
-    max-width: none;
-    gap: 8px;
-  }
+    .keypad {
+        max-width: none;
+        gap: 8px;
+    }
 
-  .key {
-    height: 56px;
-  }
+    .key {
+        height: 56px;
+    }
 
-  /* Smaller, so the label above the screen fits beside the lights. */
-  .bezel-label {
-    font-size: 7px;
-  }
+    /* Smaller, so the label above the screen fits beside the lights. */
+    .bezel-label {
+        font-size: 7px;
+    }
 
-  .console-controls {
-    display: grid;
-    grid-template-areas:
-      "run reset sound"
-      "readouts readouts readouts";
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
-    gap: 12px;
-    align-items: center;
-  }
+    .console-controls {
+        display: grid;
+        grid-template-areas:
+            "run reset sound"
+            "readouts readouts readouts";
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+        gap: 12px;
+        align-items: center;
+    }
 
-  /* The buttons take places in the grid above of their own. */
-  .button-row {
-    display: contents;
-  }
+    /* The buttons take places in the grid above of their own. */
+    .button-row {
+        display: contents;
+    }
 
-  #run {
-    grid-area: run;
-  }
+    #run {
+        grid-area: run;
+    }
 
-  #reset {
-    grid-area: reset;
-  }
+    #reset {
+        grid-area: reset;
+    }
 
-  .sound {
-    grid-area: sound;
-  }
+    .sound {
+        grid-area: sound;
+    }
 
-  /* The slot and the speed side by side: the program's name takes what the
+    /* The slot and the speed side by side: the program's name takes what the
      speed leaves, cut short if need be, since the status line gives it whole. */
-  .readouts {
-    display: flex;
-    grid-area: readouts;
-    gap: 8px;
-  }
+    .readouts {
+        display: flex;
+        grid-area: readouts;
+        gap: 8px;
+    }
 
-  .readout {
-    min-height: 44px;
-  }
+    .readout {
+        min-height: 44px;
+    }
 
-  .readout-slot {
-    flex: 1 1 auto;
-    min-width: 0;
-  }
+    .readout-slot {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
 
-  /* Read out, not shown: the name says what it is. */
-  .readout-slot .readout-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
+    /* Read out, not shown: the name says what it is. */
+    .readout-slot .readout-label {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
 
-  .readout-speed {
-    flex: none;
-    gap: 0;
-    padding-right: 0;
-  }
+    .readout-speed {
+        flex: none;
+        gap: 0;
+        padding-right: 0;
+    }
 
-  .readout-speed .readout-label {
-    margin-right: 6px;
-  }
+    .readout-speed .readout-label {
+        margin-right: 6px;
+    }
 
-  .console .pixel-button {
-    min-height: 44px;
-    padding: 0 10px;
-  }
+    .console .pixel-button {
+        min-height: 44px;
+        padding: 0 10px;
+    }
 
-  .speed-step {
-    min-width: 44px;
-    min-height: 44px;
-  }
+    .speed-step {
+        min-width: 44px;
+        min-height: 44px;
+    }
 
-  /* As wide as the readout lets it be, and no wider. */
-  #slot {
-    min-width: 0;
-    max-width: none;
-  }
+    /* As wide as the readout lets it be, and no wider. */
+    #slot {
+        min-width: 0;
+        max-width: none;
+    }
 }
 
 /* A short phone, such as an iPhone SE: shorter keys, so that the controls
    under them stay on the screen too. */
 @media (max-width: 600px) and (max-height: 700px) {
-  .key {
-    height: 46px;
-  }
+    .key {
+        height: 46px;
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  body,
-  .console,
-  .cartridge-load,
-  .footer {
-    transition: none;
-  }
+    body,
+    .console,
+    .cartridge-load,
+    .footer {
+        transition: none;
+    }
 }
