@@ -50,6 +50,12 @@ pub const Instruction = packed struct(u16) {
         return @truncate(self.raw());
     }
 
+    /// How many bytes the instruction takes in memory: 4 for XO-CHIP's
+    /// F000 NNNN, whose address is the word after it, 2 for every other.
+    pub fn size(self: Instruction) u3 {
+        return if (self.raw() == 0xF000) 4 else 2;
+    }
+
     /// The platform that added this instruction, which tells from the
     /// instructions a program runs what it was written for: unlike a scan of
     /// its bytes, which finds the same words in its sprites and data. DXY0
@@ -88,6 +94,12 @@ test "decode splits a word into nibbles" {
     try std.testing.expectEqual(@as(u8, 0x23), instruction.nn());
     try std.testing.expectEqual(@as(u12, 0x123), instruction.nnn());
     try std.testing.expectEqual(@as(u16, 0xD123), instruction.raw());
+}
+
+test "size counts the word after F000 as part of it" {
+    try std.testing.expectEqual(@as(u3, 4), Instruction.decode(0xF000).size());
+    try std.testing.expectEqual(@as(u3, 2), Instruction.decode(0xF100).size());
+    try std.testing.expectEqual(@as(u3, 2), Instruction.decode(0x00E0).size());
 }
 
 test "platform names the instruction set that added an instruction" {

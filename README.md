@@ -14,6 +14,7 @@ It started as a plain CHIP-8 emulator, hence the name, and later took on the two
 ## Features
 
 - Terminal UI built on [libvaxis](https://github.com/rockorager/libvaxis), with eighteen free games built in and a headless mode for scripts.
+- A debugger in the terminal: registers, code, memory, stack and keypad beside the screen, with pause and single step.
 - Browser version: the same core compiled to WebAssembly, in a pixel-art page with a light and a dark theme.
 - CHIP-8: every original instruction except 0NNN, with quirk profiles for the COSMAC VIP, Octo and SUPER-CHIP.
 - SUPER-CHIP: hires mode, scrolling, 16x16 sprites, the big font, and high scores saved between runs.
@@ -66,6 +67,9 @@ Run `chip8 path/to/rom.ch8` to play a ROM of your own.
 | Enter | Play the chosen game |
 | Esc | Back to the cartridges, or quit |
 | `-` and `+` | Slower or faster |
+| P | Pause or resume |
+| N | Run one instruction, pausing first |
+| Tab, in a game | Show or hide the debugger |
 
 The 16 keys of the keypad sit on the left side of the keyboard, in the same grid:
 
@@ -77,9 +81,24 @@ keypad      keyboard
 A 0 B F     Z X C V
 ```
 
+### Debugger
+
+<img src="docs/terminal-debugger.png" alt="The debugger in Windows Terminal: Br8kout paused on a CALL in reverse, VA and VF in amber after the ADD that changed them, with the memory at I, the stack and the keypad around the screen.">
+
+Tab during a game shows the debugger's panels around the screen:
+
+- Registers: V0 to VF, pc, I and the timers; the ones the last frame or step changed are in amber.
+- Code: the instruction at pc in reverse, the ones after it below, and dimmed above it the ones run just before.
+- Memory at I, the stack of return addresses, and the keypad as the program sees it.
+
+P pauses the game and N runs one instruction.
+An instruction that waits for the next frame or for a key lets that frame pass, as it would at full speed.
+The code uses the mnemonics of Cowgod's reference, and XO-CHIP's instructions follow the same style.
+
 ### What the terminal needs
 
 - At least 66x20 cells and true colour. At 130x36 every screen is drawn at double size; a smaller terminal shows SUPER-CHIP's hires mode at half size.
+- The debugger needs 101x26 cells, or 165x42 to draw the screen at double size.
 - A terminal that reports key releases, such as Windows Terminal, kitty, foot or Ghostty. In others, like the VS Code terminal panel, holding a key down relies on the key repeat.
 - With `NO_COLOR` set, the UI draws with characters only.
 
@@ -146,7 +165,7 @@ The page's JavaScript and CSS are checked with [Biome](https://biomejs.dev): run
 
 ## References
 
-- [Cowgod's Chip-8 Technical Reference](http://devernay.free.fr/hacks/chip8/C8TECH10.HTM) - the classic description of the instruction set.
+- [Cowgod's Chip-8 Technical Reference](http://devernay.free.fr/hacks/chip8/C8TECH10.HTM) - the classic description of the instruction set, whose mnemonics the debugger uses.
 - [Tobias V. Langhoff, Guide to making a CHIP-8 emulator](https://tobiasvl.github.io/blog/write-a-chip-8-emulator/) - the differences between interpreters, explained.
 - [John Earnest, Mastering SuperChip](https://johnearnest.github.io/Octo/docs/SuperChip.html) - SUPER-CHIP's instructions in detail.
 - [XO-CHIP specification](https://johnearnest.github.io/Octo/docs/XO-ChipSpecification.html) - the extension as Octo defines it.

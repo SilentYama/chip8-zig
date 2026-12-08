@@ -18,6 +18,8 @@ pub const Instruction = @import("instruction.zig").Instruction;
 pub const Platform = @import("instruction.zig").Platform;
 /// The built-in fonts, small and big, and where the machine keeps them.
 pub const font = @import("font.zig");
+/// Instructions as text, for a debugger.
+pub const disassembler = @import("disassembler.zig");
 
 test {
     // Zig only compiles, and so only runs, the tests of files that something

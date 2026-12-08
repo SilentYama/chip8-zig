@@ -185,10 +185,11 @@ pub fn fetch(self: *const Machine) Instruction {
     return .decode(self.wordAt(self.pc));
 }
 
-/// The two bytes at `address` as one word, high byte first. `+%` wraps
+/// The two bytes at `address` as one word, high byte first, as the machine
+/// fetches it; a debugger reads the code around `pc` with it. `+%` wraps
 /// instead of trapping, so a word split across the end of the first 4 KiB
 /// reads its second byte from address 0, as the hardware would.
-fn wordAt(self: *const Machine, address: u12) u16 {
+pub fn wordAt(self: *const Machine, address: u12) u16 {
     const high: u16 = self.memory[address];
     const low: u16 = self.memory[address +% 1];
     return high << 8 | low;
@@ -499,7 +500,7 @@ fn byteAtI(self: *Machine, offset: usize) *u8 {
 /// No CHIP-8 program runs into an F000 word, which is no CHIP-8 instruction.
 fn skipIf(self: *Machine, condition: bool) void {
     if (!condition) return;
-    self.pc +%= if (self.wordAt(self.pc) == 0xF000) 4 else 2;
+    self.pc +%= Instruction.decode(self.wordAt(self.pc)).size();
 }
 
 /// 5XY2 and 5XY3: copy the registers from VX to VY, in that order, to memory

@@ -1,8 +1,10 @@
 //! The terminal UI: runs the machine at 60 frames per second and draws its
 //! screen in the terminal through libvaxis. It plays a program from a file,
 //! or shows the attract screen, then offers the cartridges (`Picker.zig`)
-//! and plays the one picked, coming back to them when the game ends. It
-//! works on the alternate screen, so the shell comes back as it was on exit.
+//! and plays the one picked, coming back to them when the game ends. A game
+//! can be paused and run one instruction at a time (`Runner.zig`), with the
+//! debugger's panels around the screen (`debugger.zig`). It works on the
+//! alternate screen, so the shell comes back as it was on exit.
 //!
 //! A terminal cell is about twice as tall as it is wide, so each cell shows
 //! two pixels stacked: the upper half block "▀", coloured with the top pixel
@@ -18,9 +20,12 @@ const chip8 = @import("chip8");
 const cartridges = @import("cartridges");
 const vaxis = @import("vaxis");
 const Buzzer = @import("Buzzer.zig");
+const debugger = @import("debugger.zig");
 const FlagStore = @import("FlagStore.zig");
+const FrameText = @import("FrameText.zig");
 const Keypad = @import("Keypad.zig");
 const Picker = @import("Picker.zig");
+const Runner = @import("Runner.zig");
 const shared = @import("shared.zig");
 
 const Display = chip8.Display;
@@ -72,6 +77,10 @@ const palette = [4]vaxis.Color{
 /// Lines of status text under the screen.
 const status_rows = 2;
 
+/// What surrounds the screen: the status lines alone, or the debugger's
+/// panels too, which need a larger terminal.
+const View = enum { plain, debugger };
+
 /// How large the screen is drawn. `large` draws every hires pixel, in 128x32
 /// cells; `small` draws 64x32 pixels, in 64x16 cells, for a terminal too
 /// small for `large`: the lores picture as it is, and a hires one at half
@@ -107,19 +116,36 @@ const Size = enum {
         };
     }
 
-    /// The cells the whole layout needs: the screen inside a one-cell
-    /// border, then the status lines.
-    fn layoutWidth(size: Size) u16 {
+    /// The cells the screen takes inside its one-cell border.
+    fn boxWidth(size: Size) u16 {
         return size.columns() + 2;
     }
 
-    fn layoutHeight(size: Size) u16 {
-        return size.rows() + 2 + status_rows;
+    fn boxHeight(size: Size) u16 {
+        return size.rows() + 2;
     }
 
-    /// Whether the whole layout fits in `win`.
-    fn fits(size: Size, win: vaxis.Window) bool {
-        return win.width >= size.layoutWidth() and win.height >= size.layoutHeight();
+    /// The cells the whole layout of `view` needs: the screen's box, the
+    /// debugger's panels right of it and under it, then the status lines.
+    fn layoutWidth(size: Size, view: View) u16 {
+        const panels: u16 = switch (view) {
+            .plain => 0,
+            .debugger => 1 + debugger.side_width,
+        };
+        return size.boxWidth() + panels;
+    }
+
+    fn layoutHeight(size: Size, view: View) u16 {
+        const panels: u16 = switch (view) {
+            .plain => 0,
+            .debugger => debugger.bottom_height,
+        };
+        return size.boxHeight() + status_rows + panels;
+    }
+
+    /// Whether the whole layout of `view` fits in `win`.
+    fn fits(size: Size, view: View, win: vaxis.Window) bool {
+        return win.width >= size.layoutWidth(view) and win.height >= size.layoutHeight(view);
     }
 };
 
@@ -217,7 +243,7 @@ fn play(io: Io, gpa: Allocator, arena: Allocator, environ_map: *std.process.Envi
     };
     switch (session) {
         .file => |program| try ui.start(program),
-        .cartridges => ui.startAttract(Size.large.fits(vx.window())),
+        .cartridges => ui.startAttract(Size.large.fits(.plain, vx.window())),
     }
     const clock: Io.Clock = .awake;
     var next_frame = clock.now(io);
@@ -278,15 +304,13 @@ const Ui = struct {
     /// The first save of the flags that failed, kept for the report on exit.
     failed_save: ?FailedSave = null,
     buzzer: Buzzer = .{},
-    /// Instructions run per frame.
-    speed: u16 = shared.default_speed,
-    /// Why the machine stopped, or null while it runs. A stopped machine
-    /// stays on screen as it was, with the reason in the status line.
-    stopped: ?Machine.StepError = null,
-    /// The status text of the current frame. libvaxis keeps slices of the
-    /// text it is given until the frame is rendered, so the text lives here
-    /// rather than on the stack of `draw`.
-    status_buffer: [256]u8 = undefined,
+    /// Runs `machine`: its speed, whether it is paused, and why it stopped,
+    /// a reason the status line gives.
+    runner: Runner = .{},
+    /// Whether the debugger's panels show around a game's screen.
+    debugging: bool = false,
+    /// The text `draw` formats for the current frame.
+    text: FrameText = .{},
 
     /// Starts `program` on a fresh machine, with the flags it saved last time.
     fn start(self: *Ui, program: Program) !void {
@@ -302,14 +326,15 @@ const Ui = struct {
         self.flag_store.load(self.io, &self.machine.flags);
 
         self.program = program;
-        self.speed = program.speed;
+        self.runner = .{ .speed = program.speed };
         self.colors = palette;
         if (program.colors) |colors| {
             for (&self.colors, colors) |*color, hex| color.* = .rgbFromUint(hex);
         }
-        self.stopped = null;
         self.buzzer = .{};
         self.keypad.releaseAll();
+        // Each game starts as it plays; Tab brings the panels back.
+        self.debugging = false;
         self.showing = .program;
     }
 
@@ -321,9 +346,8 @@ const Ui = struct {
         // Cannot fail: either version is a little over a kilobyte.
         self.machine.loadRom(if (hires) attract.hires.rom else attract.lores.rom) catch unreachable;
         self.attract_hires = hires;
-        self.speed = attract.speed;
+        self.runner = .{ .speed = attract.speed };
         self.colors = palette;
-        self.stopped = null;
         self.showing = .attract;
     }
 
@@ -332,7 +356,7 @@ const Ui = struct {
     /// the terminal past 130x36 either way.
     fn fitAttract(self: *Ui, win: vaxis.Window) void {
         if (self.showing != .attract) return;
-        const hires = Size.large.fits(win);
+        const hires = Size.large.fits(.plain, win);
         if (hires != self.attract_hires) self.startAttract(hires);
     }
 
@@ -393,12 +417,24 @@ const Ui = struct {
                     self.showing = .picker;
                 } else if (keypadKey(key)) |keypad_key| {
                     self.keypad.press(keypad_key);
+                } else if (key.matches(vaxis.Key.tab, .{})) {
+                    self.debugging = !self.debugging;
+                } else if (isLetter(key, 'p')) {
+                    self.runner.togglePause();
+                } else if (isLetter(key, 'n')) {
+                    // Pauses a running game first. With the keys held now,
+                    // so a step can read one, as EX9E and FX0A do.
+                    const frames = self.runner.frames;
+                    self.keypad.apply(&self.machine);
+                    self.runner.step(&self.machine);
+                    self.keypadFramesSince(frames);
                 } else {
                     // The speed moves by about a tenth of its value, so it covers the
                     // whole range in a few dozen presses and still moves by 1 when low.
-                    const step = @max(1, self.speed / 10);
-                    if (key.matchesAny(&.{ '+', '=' }, .{})) self.speed = @min(self.speed + step, max_speed);
-                    if (key.matches('-', .{})) self.speed = @max(self.speed -| step, min_speed);
+                    const speed = &self.runner.speed;
+                    const step = @max(1, speed.* / 10);
+                    if (key.matchesAny(&.{ '+', '=' }, .{})) speed.* = @min(speed.* + step, max_speed);
+                    if (key.matches('-', .{})) speed.* = @max(speed.* -| step, min_speed);
                 }
             },
         }
@@ -407,22 +443,18 @@ const Ui = struct {
 
     /// Runs one frame of the program shown, the attract screen's or a game:
     /// its instructions with the keys held at the frame's start, then one
-    /// tick of the timers, then a save of the flags if it changed them.
+    /// tick of the timers, then a save of the flags if it changed them. A
+    /// paused game runs nothing here, only the single steps of `handlePress`.
     /// Returns whether to ring the bell.
     fn runFrame(self: *Ui) bool {
-        defer self.keypad.endFrame();
         if (self.showing == .picker) return false;
 
-        if (self.stopped == null) {
-            self.keypad.apply(&self.machine);
-            for (0..self.speed) |_| {
-                self.machine.step() catch |err| {
-                    self.stopped = err;
-                    break;
-                };
-            } else self.machine.tickTimers();
-        }
-        // Also after a stop: a game may save its high score and then end.
+        const frames = self.runner.frames;
+        self.keypad.apply(&self.machine);
+        self.runner.runFrame(&self.machine);
+        self.keypadFramesSince(frames);
+        // Also after a stop or a step: a game may save its high score and
+        // then end.
         if (self.machine.flags_saved) {
             self.machine.flags_saved = false;
             self.flag_store.save(self.io, &self.machine.flags);
@@ -430,41 +462,56 @@ const Ui = struct {
         return self.buzzer.update(self.machine.isBeeping());
     }
 
+    /// Counts the keypad's hold times down by the frames the machine has run
+    /// since the count stood at `frames`. Only those count: a key tapped
+    /// while the game is paused stays held until the game goes on, or until
+    /// single steps run the frames, so the program still sees it.
+    fn keypadFramesSince(self: *Ui, frames: u64) void {
+        for (0..@intCast(self.runner.frames - frames)) |_| self.keypad.endFrame();
+    }
+
     /// Draws the picker or the program's screen inside the console's frame,
-    /// with the status lines under it, centred in `win`, the window of the
-    /// whole terminal: `large` if there is room, otherwise `small`.
+    /// with the debugger's panels around it if they show and the status
+    /// lines under it all, centred in `win`, the window of the whole
+    /// terminal: `large` if there is room, otherwise `small`.
     fn draw(self: *Ui, win: vaxis.Window) void {
         win.clear();
+        self.text.reset();
 
-        const size: Size = if (Size.large.fits(win))
+        const view: View = if (self.showing == .program and self.debugging) .debugger else .plain;
+        const size: Size = if (Size.large.fits(view, win))
             .large
-        else if (Size.small.fits(win))
+        else if (Size.small.fits(view, win))
             .small
         else {
-            const text = self.format("Enlarge the terminal to at least {d}x{d} cells.", .{ Size.small.layoutWidth(), Size.small.layoutHeight() });
+            const needed = .{ Size.small.layoutWidth(view), Size.small.layoutHeight(view) };
+            const text = switch (view) {
+                .plain => self.text.print("Enlarge the terminal to at least {d}x{d} cells.", needed),
+                .debugger => self.text.print("Enlarge the terminal to at least {d}x{d} cells for the debugger, or press Tab to close it.", needed),
+            };
             _ = win.printSegment(.{ .text = text }, .{ .wrap = .word });
             return;
         };
-        const picking = self.showing == .picker;
 
-        const layout_width = size.layoutWidth();
+        const layout_width = size.layoutWidth(view);
+        const layout_height = size.layoutHeight(view);
         const left = (win.width - layout_width) / 2;
-        const top = (win.height - size.layoutHeight()) / 2;
+        const top = (win.height - layout_height) / 2;
         // With a border, `child` draws it and returns the area inside it.
         const inside = win.child(.{
             .x_off = left,
             .y_off = top,
-            .width = layout_width,
-            .height = size.rows() + 2,
+            .width = size.boxWidth(),
+            .height = size.boxHeight(),
             .border = .{ .where = .all },
         });
         const status = win.child(.{
             .x_off = left,
-            .y_off = top + size.rows() + 2,
+            .y_off = top + layout_height - status_rows,
             .width = layout_width,
             .height = status_rows,
         });
-        if (picking) {
+        if (self.showing == .picker) {
             self.picker.draw(inside, self.monochrome);
             _ = status.printSegment(.{ .text = "Arrows choose   Tab next platform   Enter plays   Esc quits" }, .{ .wrap = .none });
             _ = status.printSegment(.{ .text = "Games from the CHIP-8 Archive, free to share under CC0." }, .{ .row_offset = 1, .wrap = .none });
@@ -474,21 +521,34 @@ const Ui = struct {
         drawScreen(inside, &self.machine.display, size, self.colors, self.monochrome);
         if (size == .small and !self.machine.display.fitsLores()) {
             // A hires picture at half size: say so on the frame's bottom edge.
-            const note = " Half size: enlarge the terminal to 130x36 for every pixel ";
+            const note = self.text.print(" Half size: enlarge the terminal to {d}x{d} for every pixel ", .{
+                Size.large.layoutWidth(view),
+                Size.large.layoutHeight(view),
+            });
             _ = win.printSegment(.{ .text = note }, .{
-                .row_offset = top + size.rows() + 1,
-                .col_offset = left + (layout_width - @as(u16, note.len)) / 2,
+                .row_offset = top + size.boxHeight() - 1,
+                .col_offset = left + (size.boxWidth() -| @as(u16, @intCast(note.len))) / 2,
                 .wrap = .none,
             });
         }
+        if (view == .debugger) {
+            const area = win.child(.{ .x_off = left, .y_off = top, .width = layout_width, .height = layout_height - status_rows });
+            debugger.draw(area, size.boxWidth(), size.boxHeight(), &self.machine, &self.runner, &self.text, self.monochrome);
+        }
+        self.drawStatus(status, view);
+    }
+
+    /// The status lines under the attract screen or a game: what plays, at
+    /// what speed or why it stopped, and the keys that control it.
+    fn drawStatus(self: *Ui, status: vaxis.Window, view: View) void {
         if (self.showing == .attract) {
             _ = status.printSegment(.{ .text = "Any key shows the cartridges   Esc quits" }, .{ .wrap = .none });
             return;
         }
         const leave = if (self.has_picker) "Esc back" else "Esc to quit";
-        if (self.stopped) |err| {
+        if (self.runner.stopped) |err| {
             // The reason can be longer than a line, so it may take both.
-            const text = self.format("{s} stopped at 0x{X:0>3}: opcode {X:0>4} {s}. {s}.", .{
+            const text = self.text.print("{s} stopped at 0x{X:0>3}: opcode {X:0>4} {s}. {s}.", .{
                 self.program.name,
                 self.machine.pc,
                 self.machine.fetch().raw(),
@@ -496,26 +556,41 @@ const Ui = struct {
                 leave,
             });
             _ = status.printSegment(.{ .text = text }, .{ .wrap = .word });
+        } else if (view == .debugger) {
+            // The code panel shows the instruction at pc: the lines say
+            // whether it runs, and the keys.
+            const state = if (self.runner.paused) "Paused" else "Running";
+            const text = self.text.print("{s}   Speed {d} (- +)   {s}", .{ self.program.name, self.runner.speed, state });
+            _ = status.printSegment(.{ .text = text }, .{ .wrap = .none });
+            const controls = if (self.runner.paused)
+                self.text.print("P resumes   N runs one instruction   Tab closes the debugger   {s}", .{leave})
+            else
+                self.text.print("P pauses   N runs one instruction   Tab closes the debugger   {s}", .{leave});
+            _ = status.printSegment(.{ .text = controls }, .{ .row_offset = 1, .wrap = .none });
+        } else if (self.runner.paused) {
+            // The instruction the next step runs, as code and as its word.
+            var code: [chip8.disassembler.max_len]u8 = undefined;
+            const instruction = self.machine.fetch();
+            const text = self.text.print("{s}   Paused at 0x{X:0>3}: {X:0>4}  {s}", .{
+                self.program.name,
+                self.machine.pc,
+                instruction.raw(),
+                chip8.disassembler.text(&code, instruction, self.machine.wordAt(self.machine.pc +% 2), self.machine.quirks),
+            });
+            _ = status.printSegment(.{ .text = text }, .{ .wrap = .none });
+            const controls = self.text.print("P resumes   N runs one instruction   Tab debugger   {s}", .{leave});
+            _ = status.printSegment(.{ .text = controls }, .{ .row_offset = 1, .wrap = .none });
         } else if (self.program.keys) |keys| {
             // A cartridge says how it plays under the speed, as the page does.
-            const text = self.format("{s}   {d} instructions per frame (- +)   {s}", .{ self.program.name, self.speed, leave });
+            const text = self.text.print("{s}   Speed {d} (- +)   P pauses   {s}", .{ self.program.name, self.runner.speed, leave });
             _ = status.printSegment(.{ .text = text }, .{ .wrap = .none });
             _ = status.printSegment(.{ .text = keys }, .{ .row_offset = 1, .wrap = .none });
         } else {
             // A file, the one program of its session.
-            const text = self.format("{s}   {d} instructions per frame", .{ self.program.name, self.speed });
+            const text = self.text.print("{s}   Speed {d} (- +)", .{ self.program.name, self.runner.speed });
             _ = status.printSegment(.{ .text = text }, .{ .wrap = .none });
-            _ = status.printSegment(.{ .text = "- and + change the speed   Esc to quit" }, .{ .row_offset = 1, .wrap = .none });
+            _ = status.printSegment(.{ .text = "P pauses   Esc to quit" }, .{ .row_offset = 1, .wrap = .none });
         }
-    }
-
-    /// Formats status text into `status_buffer`, cut short if it does not fit.
-    fn format(self: *Ui, comptime fmt: []const u8, args: anytype) []const u8 {
-        var writer: Io.Writer = .fixed(&self.status_buffer);
-        // A full buffer only cuts the text short, which the two status
-        // lines would do anyway.
-        writer.print(fmt, args) catch {};
-        return writer.buffered();
     }
 };
 
@@ -525,6 +600,53 @@ const Ui = struct {
 /// character typed but not the key.
 fn keypadKey(key: vaxis.Key) ?u4 {
     return Keypad.keyAt(key.base_layout_codepoint orelse key.codepoint);
+}
+
+/// Whether `key` is the key of the lowercase ASCII `letter`, pressed alone or
+/// with Shift. As for the keypad, its position on a US layout counts, and
+/// Shift or Caps Lock change nothing.
+fn isLetter(key: vaxis.Key, letter: u8) bool {
+    if (key.mods.ctrl or key.mods.alt or key.mods.super) return false;
+    const codepoint = key.base_layout_codepoint orelse key.codepoint;
+    return codepoint < 128 and std.ascii.toLower(@intCast(codepoint)) == letter;
+}
+
+test isLetter {
+    try std.testing.expect(isLetter(.{ .codepoint = 'p' }, 'p'));
+    try std.testing.expect(isLetter(.{ .codepoint = 'P', .mods = .{ .shift = true } }, 'p'));
+    try std.testing.expect(!isLetter(.{ .codepoint = 'p', .mods = .{ .ctrl = true } }, 'p'));
+    try std.testing.expect(!isLetter(.{ .codepoint = 'n' }, 'p'));
+    try std.testing.expect(!isLetter(.{ .codepoint = vaxis.Key.enter }, 'p'));
+}
+
+test "a key tapped while the game is paused is held when it goes on" {
+    var ui: Ui = .{
+        // Unused by `runFrame` while the program saves no flags.
+        .io = undefined,
+        .arena = undefined,
+        .environ_map = undefined,
+        .keypad = .{ .releases_reported = true },
+        .has_picker = false,
+        .monochrome = false,
+        .showing = .program,
+        .machine = .init(0, .octo),
+    };
+    // 200: JP 0x200.
+    try ui.machine.loadRom(&.{ 0x12, 0x00 });
+    ui.runner.togglePause();
+    ui.keypad.press(0x5);
+    ui.keypad.release(0x5);
+    // Half a second of the UI, paused.
+    for (0..30) |_| _ = ui.runFrame();
+    try std.testing.expect(ui.machine.keys[0x5]);
+    // Going on, the program sees the key for the frames a tap is held.
+    ui.runner.togglePause();
+    for (0..Keypad.min_hold_frames) |_| {
+        _ = ui.runFrame();
+        try std.testing.expect(ui.machine.keys[0x5]);
+    }
+    _ = ui.runFrame();
+    try std.testing.expect(!ui.machine.keys[0x5]);
 }
 
 /// Where `key` moves the picker's choice, or null if it moves nothing: the

@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-08
+
+The terminal gains a debugger, to follow what a program does one instruction at a time.
+
+### Added
+
+- **Debugger** - Tab during a game shows the registers, the code at pc, the memory at I, the stack and the keypad around the screen, and marks the registers the last frame or step changed.
+- **Pause and single step** - in the terminal P pauses a game and resumes it, N runs one instruction, pausing first, and a key pressed while paused counts when the game goes on.
+
+### Changed
+
+- **Speed in the status line** - the terminal names the speed as the page does, "Speed 15", leaving room for the pause key.
+
 ## [0.12.15] - 2026-12-08
 
 ### Fixed

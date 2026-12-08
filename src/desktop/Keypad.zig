@@ -101,8 +101,9 @@ pub fn releaseAll(self: *Keypad) void {
 }
 
 /// Counts down the hold time of every key by one frame, and lets go of the
-/// keys whose time ran out with a release pending. Call it once per frame,
-/// after the machine has run.
+/// keys whose time ran out with a release pending. Call it once for each
+/// frame the machine runs, after it has run: frames in which it is paused
+/// do not count, so a key tapped then is still held when it goes on.
 pub fn endFrame(self: *Keypad) void {
     for (&self.keys) |*state| {
         if (state.frames_left > 0) state.frames_left -= 1;

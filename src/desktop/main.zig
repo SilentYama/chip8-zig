@@ -108,8 +108,11 @@ test {
     // Zig compiles, and so runs, only the tests of files something references;
     // this pulls the frontend's tested files into `zig build test`.
     _ = @import("Buzzer.zig");
+    _ = @import("debugger.zig");
     _ = @import("FlagStore.zig");
+    _ = @import("FrameText.zig");
     _ = @import("Keypad.zig");
     _ = @import("Picker.zig");
+    _ = @import("Runner.zig");
     _ = @import("tui.zig");
 }
