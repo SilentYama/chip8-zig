@@ -1,7 +1,7 @@
 # CLAUDE.md
 
 chip8-zig is an emulator in Zig for CHIP-8, SUPER-CHIP and XO-CHIP: one core (`src/core/`), a terminal UI (`src/desktop/`) and a browser page (`src/web/`).
-The open work is in `ROADMAP.md`.
+The open work is in `docs/roadmap.md`.
 
 ## Commands
 

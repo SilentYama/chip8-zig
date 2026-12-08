@@ -178,6 +178,7 @@ const behaviourAboutElement = document.getElementById("behaviour-about");
 const quirkList = document.getElementById("quirk-list");
 const behaviourNote = document.getElementById("behaviour-note");
 const colourInputs = [...machineDialog.querySelectorAll("input[type=color]")];
+const holdTapsBox = document.getElementById("hold-taps");
 const menuButton = document.getElementById("menu-button");
 const menuDialog = document.getElementById("menu-dialog");
 const menuShelves = document.getElementById("menu-shelves");
@@ -613,6 +614,7 @@ function loadProgram(name, bytes, cartridge = null) {
     new Uint8Array(chip8.memory.buffer, chip8.romBuffer(), capacity).set(bytes);
     const seed = crypto.getRandomValues(new Uint32Array(1))[0];
     chip8.load(bytes.length, seed, quirks);
+    chip8.setHoldTaps(settings.holdTaps === true);
     // Keys held now stay held in the new machine.
     for (const [key, button] of keyButtons) chip8.setKey(key, button.hasAttribute("data-held"));
 
@@ -660,9 +662,10 @@ function programId(bytes) {
 
 /**
  * The machine settings saved for program `id` in the Machine panel: `quirks`,
- * packed like QUIRK_BITS, and `colors`, four #rrggbb. Either is left out
- * while the program keeps its default; anything else stored there is
- * ignored, so a damaged entry falls back to the defaults.
+ * packed like QUIRK_BITS, `colors`, four #rrggbb, and `holdTaps`, true to
+ * hold a quick tap until the program checks the key. Each is left out while
+ * the program keeps its default; anything else stored there is ignored, so
+ * a damaged entry falls back to the defaults.
  */
 function loadMachineSettings(id) {
     let saved = null;
@@ -671,6 +674,7 @@ function loadMachineSettings(id) {
     } catch {}
     const settings = {};
     if (Number.isInteger(saved?.quirks)) settings.quirks = saved.quirks & 0x3ff;
+    if (saved?.holdTaps === true) settings.holdTaps = true;
     if (
         Array.isArray(saved?.colors) &&
         saved.colors.length === 4 &&
@@ -681,7 +685,7 @@ function loadMachineSettings(id) {
     return settings;
 }
 
-/** Saves the program's machine settings, or forgets them once both are back to the defaults. */
+/** Saves the program's machine settings, or forgets them once all are back to the defaults. */
 function saveMachineSettings() {
     try {
         if (Object.keys(program.settings).length === 0) {
@@ -702,11 +706,12 @@ let resumeAfterMachine = false;
 let restartAfterMachine = false;
 
 /**
- * The Machine panel: the behaviour and the colours of the program in the
- * slot, saved for it as they change. New colours show at once; a new
- * behaviour needs a fresh machine, which Restart with these starts, or the
- * program's next start. The program pauses while the panel is open, a modal
- * dialog that Escape closes and that keeps the page behind it out of reach.
+ * The Machine panel: the behaviour, the colours and the holding of quick
+ * taps of the program in the slot, saved for it as they change. New colours
+ * and the taps take effect at once; a new behaviour needs a fresh machine,
+ * which Restart with these starts, or the program's next start. The program
+ * pauses while the panel is open, a modal dialog that Escape closes and that
+ * keeps the page behind it out of reach.
  */
 function wireMachine() {
     profileBits = PROFILES.map((_, index) => chip8.profileQuirks(index));
@@ -736,6 +741,7 @@ function wireMachine() {
         changeQuirks();
     });
     for (const input of colourInputs) input.addEventListener("input", changeColors);
+    holdTapsBox.addEventListener("change", changeHoldTaps);
     document.getElementById("machine-restart").addEventListener("click", () => {
         restartAfterMachine = true;
         machineDialog.close();
@@ -747,6 +753,8 @@ function wireMachine() {
         showProfile(program.defaultQuirks);
         applyPalette(program.cartridge?.colors);
         showColors();
+        holdTapsBox.checked = false;
+        chip8.setHoldTaps(false);
         showBehaviourNote();
     });
     machineDialog.addEventListener("close", closedMachine);
@@ -982,6 +990,7 @@ function openMachine() {
     showQuirks(quirks);
     showProfile(quirks);
     showColors();
+    holdTapsBox.checked = program.settings.holdTaps === true;
     showBehaviourNote();
     machineDialog.showModal();
 }
@@ -1069,6 +1078,17 @@ function changeColors() {
         program.settings.colors = colors;
         applyPalette(colors);
     }
+    saveMachineSettings();
+}
+
+/** Holds quick taps or not from now on, and keeps the choice for the program unless it is the default, off. */
+function changeHoldTaps() {
+    if (holdTapsBox.checked) {
+        program.settings.holdTaps = true;
+    } else {
+        delete program.settings.holdTaps;
+    }
+    chip8.setHoldTaps(holdTapsBox.checked);
     saveMachineSettings();
 }
 

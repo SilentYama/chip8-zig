@@ -983,7 +983,17 @@ legend.dialog-label {
     align-items: center;
 }
 
-.quirk-list input {
+/* The Keys section's one setting, a box like the quirks'. */
+.dialog-check {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    color: var(--cap);
+    font-size: 20px;
+}
+
+.quirk-list input,
+.dialog-check input {
     flex: none;
     width: 16px;
     height: 16px;

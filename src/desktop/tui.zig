@@ -176,9 +176,11 @@ pub const Program = struct {
 /// Plays `session` until the user quits. Each program finds the flags it
 /// saved last time and saves them whenever it changes them, in a file whose
 /// path is kept in `arena`; `environ_map` locates the user's data folder.
-pub fn run(io: Io, gpa: Allocator, arena: Allocator, environ_map: *std.process.Environ.Map, session: Session) !void {
+/// `hold_taps` starts the games holding a quick key tap until they check the
+/// key (`Machine.hold_taps`), which T turns on and off during a game.
+pub fn run(io: Io, gpa: Allocator, arena: Allocator, environ_map: *std.process.Environ.Map, session: Session, hold_taps: bool) !void {
     // Reported here, once the terminal is back to normal.
-    if (try play(io, gpa, arena, environ_map, session)) |failed| {
+    if (try play(io, gpa, arena, environ_map, session, hold_taps)) |failed| {
         std.debug.print("could not save the flags to {s}: {t}\n", .{ failed.path, failed.err });
     }
 }
@@ -192,7 +194,7 @@ const FailedSave = struct {
 /// The UI proper: sets the terminal up, runs the frames, and puts the
 /// terminal back as it was on return. Returns the first save of the flags
 /// that failed, if one did.
-fn play(io: Io, gpa: Allocator, arena: Allocator, environ_map: *std.process.Environ.Map, session: Session) !?FailedSave {
+fn play(io: Io, gpa: Allocator, arena: Allocator, environ_map: *std.process.Environ.Map, session: Session, hold_taps: bool) !?FailedSave {
     var tty_buffer: [4096]u8 = undefined;
     var tty = try vaxis.Tty.init(io, &tty_buffer);
     defer tty.deinit();
@@ -240,6 +242,7 @@ fn play(io: Io, gpa: Allocator, arena: Allocator, environ_map: *std.process.Envi
         // libvaxis drops every colour when NO_COLOR is set, so the UI then
         // draws with characters what it otherwise draws with colours.
         .monochrome = vx.caps.no_color,
+        .hold_taps = hold_taps,
     };
     switch (session) {
         .file => |program| try ui.start(program),
@@ -288,6 +291,9 @@ const Ui = struct {
     /// Whether the terminal shows no colours: the screen's pixels and the
     /// cartridges' tiles are then drawn with characters alone.
     monochrome: bool,
+    /// Whether the games hold a quick key tap until they check the key, for
+    /// the rest of the session: from `--hold-taps`, then switched with T.
+    hold_taps: bool,
     /// What the frames show.
     showing: enum { attract, picker, program } = .picker,
     /// Which version of the attract screen runs while it shows: hires, or
@@ -320,6 +326,7 @@ const Ui = struct {
         self.io.random(std.mem.asBytes(&seed));
         self.machine = .init(seed, program.quirks);
         try self.machine.loadRom(program.rom);
+        self.machine.setHoldTaps(self.hold_taps);
         // The store's path stays in the arena once the game ends: a few
         // dozen bytes for each game started.
         self.flag_store = try .init(self.arena, self.environ_map, program.rom);
@@ -421,6 +428,9 @@ const Ui = struct {
                     self.debugging = !self.debugging;
                 } else if (isLetter(key, 'p')) {
                     self.runner.togglePause();
+                } else if (isLetter(key, 't')) {
+                    self.hold_taps = !self.hold_taps;
+                    self.machine.setHoldTaps(self.hold_taps);
                 } else if (isLetter(key, 'n')) {
                     // Pauses a running game first. With the keys held now,
                     // so a step can read one, as EX9E and FX0A do.
@@ -560,7 +570,8 @@ const Ui = struct {
             // The code panel shows the instruction at pc: the lines say
             // whether it runs, and the keys.
             const state = if (self.runner.paused) "Paused" else "Running";
-            const text = self.text.print("{s}   Speed {d} (- +)   {s}", .{ self.program.name, self.runner.speed, state });
+            const taps = if (self.hold_taps) "Taps held until read (T)" else "Taps as pressed (T)";
+            const text = self.text.print("{s}   Speed {d} (- +)   {s}   {s}", .{ self.program.name, self.runner.speed, state, taps });
             _ = status.printSegment(.{ .text = text }, .{ .wrap = .none });
             const controls = if (self.runner.paused)
                 self.text.print("P resumes   N runs one instruction   Tab closes the debugger   {s}", .{leave})
@@ -628,6 +639,7 @@ test "a key tapped while the game is paused is held when it goes on" {
         .keypad = .{ .releases_reported = true },
         .has_picker = false,
         .monochrome = false,
+        .hold_taps = false,
         .showing = .program,
         .machine = .init(0, .octo),
     };
@@ -647,6 +659,55 @@ test "a key tapped while the game is paused is held when it goes on" {
     }
     _ = ui.runFrame();
     try std.testing.expect(!ui.machine.keys[0x5]);
+}
+
+test "with hold_taps a quick tap reaches a program that checks the keys late" {
+    for ([_]bool{ false, true }) |hold_taps| {
+        var ui: Ui = .{
+            // Unused by `runFrame` while the program saves no flags.
+            .io = undefined,
+            .arena = undefined,
+            .environ_map = undefined,
+            .keypad = .{ .releases_reported = true },
+            .has_picker = false,
+            .monochrome = false,
+            .hold_taps = hold_taps,
+            .showing = .program,
+            .machine = .init(0, .octo),
+        };
+        // Waits 20 frames on the delay timer, then checks key 5 once and
+        // draws the 5 of the font only if it is held:
+        // 200: V0 = 5; 202: V1 = 20; 204: DT = V1; 206: V1 = DT;
+        // 208: skip if V1 == 0; 20A: jump 206; 20C: skip if key V0;
+        // 20E: jump 20E; 210: I = glyph of V0; 212: draw it; 214: jump 214.
+        try ui.machine.loadRom(&.{ 0x60, 0x05, 0x61, 0x14, 0xF1, 0x15, 0xF1, 0x07, 0x31, 0x00, 0x12, 0x06, 0xE0, 0x9E, 0x12, 0x0E, 0xF0, 0x29, 0xD2, 0x25, 0x12, 0x14 });
+        ui.machine.setHoldTaps(hold_taps);
+        ui.keypad.press(0x5);
+        ui.keypad.release(0x5);
+        for (0..40) |_| _ = ui.runFrame();
+        const drawn = std.mem.findScalar(bool, &ui.machine.display.planes[0], true) != null;
+        try std.testing.expectEqual(hold_taps, drawn);
+    }
+}
+
+test "T switches the holding of quick taps, in the game and for the next" {
+    var ui: Ui = .{
+        // Unused by `handlePress` for T.
+        .io = undefined,
+        .arena = undefined,
+        .environ_map = undefined,
+        .keypad = .{ .releases_reported = true },
+        .has_picker = false,
+        .monochrome = false,
+        .hold_taps = false,
+        .showing = .program,
+        .machine = .init(0, .octo),
+    };
+    try std.testing.expect(try ui.handlePress(.{ .codepoint = 't' }));
+    try std.testing.expect(ui.hold_taps);
+    try std.testing.expect(ui.machine.hold_taps);
+    _ = try ui.handlePress(.{ .codepoint = 'T', .mods = .{ .shift = true } });
+    try std.testing.expect(!ui.machine.hold_taps);
 }
 
 /// Where `key` moves the picker's choice, or null if it moves nothing: the

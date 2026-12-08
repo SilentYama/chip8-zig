@@ -10,13 +10,11 @@ Status: `[ ]` to do · `[~]` in progress · `[x]` done (then swept to the archiv
 
 ## To do  (top = next)
 
-- [ ] INPUT - **Taps held until read** - an option, off by default as in Octo, that keeps a short key tap held until the program has checked that key, so games that look at the keys every few frames, like Dino Run, do not miss it.
-  - [ ] The core notes which keys the program reads and holds a released key until then, for at most half a second.
-  - [ ] The option in the page's Machine window, kept per program.
-  - [ ] In the terminal: a command-line flag and a key during a game.
+Nothing is planned: version 1.0.0 completed the emulator.
 
 ## Done  (archive - one line per shipped milestone, newest first; detail in `CHANGELOG.md` + git)
 
+- [x] **Taps held until read** - an option, off by default as in Octo, that holds a quick key tap until the program checks the key: `--hold-taps` and T in the terminal, the Machine panel in the page. *(v1.0.0)*
 - [x] **Debugger panels** - registers, code at pc, memory at I, stack and keypad around the terminal's screen, with pause and single step, on a disassembler in the core. *(v0.13.0)*
 - [x] **Publication** - public repository, CI on Linux, Windows and macOS, the page on GitHub Pages. *(v0.12.14)*
 - [x] **README and repo page** - pictures of the page and the terminal, builds per system, description, topics and the live demo link. *(v0.12.14)*

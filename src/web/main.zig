@@ -116,6 +116,12 @@ export fn setKey(key: u32, pressed: bool) void {
     machine.setKey(@intCast(key), pressed);
 }
 
+/// Turns on or off, for the program loaded, holding a quick tap until the
+/// program checks the key (`Machine.hold_taps`). Each `load` starts it off.
+export fn setHoldTaps(on: bool) void {
+    machine.setHoldTaps(on);
+}
+
 /// Address of the screen's plane `index`, 0 or 1: `screenWidth() *
 /// screenHeight()` bytes, row by row from the top left corner, 1 where the
 /// plane is lit and 0 elsewhere. A pixel's colour is its byte in the first

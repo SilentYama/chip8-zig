@@ -54,6 +54,12 @@ pub const stack_depth = 16;
 /// SUPER-CHIP program asks for no more; XO-CHIP has 16.
 pub const flag_count = 16;
 
+/// How many frames `hold_taps` keeps an unread tap held at most: half a
+/// second, so a program that looks at the keys a few times a second still
+/// sees a quick tap, but one it never checks does not come back as a late
+/// press.
+pub const max_tap_frames = 30;
+
 comptime {
     // SAFETY: both fonts must sit below the program area, or loading a ROM would overwrite them.
     std.debug.assert(font.address + font.data.len <= font.big_address);
@@ -127,8 +133,22 @@ flags: [flag_count]u8,
 /// Set by FX75: the flags changed and the frontend should save them. The
 /// frontend clears it once it has.
 flags_saved: bool,
-/// The hexadecimal keypad, indexed by key 0x0-0xF (true while held down).
+/// The hexadecimal keypad as the program sees it, indexed by key 0x0-0xF:
+/// true while held down, or while `hold_taps` keeps a tap held.
 keys: [16]bool,
+/// The keys as the frontend last reported them through `setKey`.
+keys_down: [16]bool,
+/// Whether a key pressed and let go before the program checked it stays
+/// held until the program does (EX9E, EXA1 or FX0A), and then to the end of
+/// that frame, for at most `max_tap_frames`. Off by default, as in Octo,
+/// which counts a key only while it is down: a program that looks at the
+/// keys every few frames can then miss a quick tap. `setHoldTaps` sets it.
+hold_taps: bool,
+/// The keys pressed since the program last checked them, one bit each, which
+/// `hold_taps` keeps held after their release.
+unread_taps: u16,
+/// Frames left before each unread tap lets go, checked or not.
+tap_frames_left: [16]u8,
 /// The key that FX0A has seen pressed and now waits to see released, or
 /// null when no FX0A is waiting on a key.
 pending_key: ?u4,
@@ -162,6 +182,10 @@ pub fn init(seed: u64, quirks: Quirks) Machine {
         .flags = @splat(0),
         .flags_saved = false,
         .keys = @splat(false),
+        .keys_down = @splat(false),
+        .hold_taps = false,
+        .unread_taps = 0,
+        .tap_frames_left = @splat(0),
         .pending_key = null,
         .display_ready = true,
         .quirks = quirks,
@@ -214,6 +238,18 @@ pub fn tickTimers(self: *Machine) void {
     if (self.delay_timer > 0) self.delay_timer -= 1;
     if (self.sound_timer > 0) self.sound_timer -= 1;
     self.display_ready = true;
+    if (!self.hold_taps) return;
+
+    // A tap counts down its time while unread; a key let go and read, or
+    // out of time, lets go now, at the end of the frame it was read in.
+    for (&self.tap_frames_left, 0..) |*frames_left, key| {
+        const bit = keyBit(@intCast(key));
+        if (self.unread_taps & bit != 0) {
+            frames_left.* -= 1;
+            if (frames_left.* == 0) self.unread_taps &= ~bit;
+        }
+        self.keys[key] = self.keys_down[key] or self.unread_taps & bit != 0;
+    }
 }
 
 /// Whether the buzzer should be sounding right now.
@@ -221,9 +257,35 @@ pub fn isBeeping(self: *const Machine) bool {
     return self.sound_timer > 0;
 }
 
-/// Records that keypad key `key` was pressed or released.
+/// Records that keypad key `key` is held down or not. Frontends may call it
+/// on each press and release, or every frame with the keys held then.
 pub fn setKey(self: *Machine, key: u4, pressed: bool) void {
-    self.keys[key] = pressed;
+    const bit = keyBit(key);
+    if (pressed and !self.keys_down[key] and self.hold_taps) {
+        self.unread_taps |= bit;
+        self.tap_frames_left[key] = max_tap_frames;
+    }
+    self.keys_down[key] = pressed;
+    self.keys[key] = pressed or self.unread_taps & bit != 0;
+}
+
+/// Turns `hold_taps` on or off. Off, the taps it holds let go at once.
+pub fn setHoldTaps(self: *Machine, on: bool) void {
+    self.hold_taps = on;
+    if (on) return;
+    self.unread_taps = 0;
+    self.keys = self.keys_down;
+}
+
+/// Notes that the program has checked key `key`: a tap `hold_taps` holds for
+/// it lets go at the end of the frame, if the key is up by then.
+fn readKey(self: *Machine, key: u4) void {
+    self.unread_taps &= ~keyBit(key);
+}
+
+/// The bit of `key` in `unread_taps`.
+fn keyBit(key: u4) u16 {
+    return @as(u16, 1) << key;
 }
 
 /// Executes one decoded instruction. By now `pc` already points past it,
@@ -303,12 +365,14 @@ fn execute(self: *Machine, instruction: Instruction) StepError!void {
         0xE => {
             // Only the low nibble of VX names a key, so no value of VX can
             // index past the keypad.
-            const held = self.keys[@as(u4, @truncate(self.v[instruction.x]))];
+            const key: u4 = @truncate(self.v[instruction.x]);
+            const held = self.keys[key];
             switch (instruction.nn()) {
                 0x9E => self.skipIf(held),
                 0xA1 => self.skipIf(!held),
                 else => return error.InvalidOpcode,
             }
+            self.readKey(key);
         },
         // FX07-FX85: timers, waiting for a key, I arithmetic, fonts, BCD,
         // register dump and load, flags.
@@ -483,6 +547,7 @@ fn waitForKey(self: *Machine, x: u4) void {
     } else if (std.mem.findScalar(bool, &self.keys, true)) |key| {
         // With several keys held, the lowest one counts.
         self.pending_key = @intCast(key);
+        self.readKey(@intCast(key));
     }
     self.pc -%= 2;
 }
@@ -938,6 +1003,83 @@ test "FX0A waits for a key to be pressed and released, then puts it in VX" {
     try testing.expectEqual(@as(u12, program_start + 2), machine.pc);
     try testing.expectEqual(@as(u8, 0xB), machine.v[3]);
     try testing.expectEqual(@as(?u4, null), machine.pending_key);
+}
+
+/// A machine whose program checks key 5 with EX9E in a loop:
+/// 200: V0 = 5; 202: skip if key V0; 204: jump to 202; 206: jump to 206.
+fn keyLoopMachine(hold_taps: bool) !Machine {
+    var machine: Machine = .init(0, .octo);
+    try machine.loadRom(&.{ 0x60, 0x05, 0xE0, 0x9E, 0x12, 0x02, 0x12, 0x06 });
+    machine.setHoldTaps(hold_taps);
+    try machine.step();
+    return machine;
+}
+
+test "without hold_taps a key counts only while it is down" {
+    var machine = try keyLoopMachine(false);
+    machine.setKey(0x5, true);
+    machine.setKey(0x5, false);
+    try testing.expect(!machine.keys[0x5]);
+    try machine.step();
+    try testing.expectEqual(@as(u12, 0x204), machine.pc);
+}
+
+test "hold_taps keeps a tap held until the program checks it, to the end of that frame" {
+    var machine = try keyLoopMachine(true);
+    machine.setKey(0x5, true);
+    machine.setKey(0x5, false);
+    // Frames pass before the program looks: the tap waits for it.
+    for (0..5) |_| machine.tickTimers();
+    try testing.expect(machine.keys[0x5]);
+    try machine.step();
+    try testing.expectEqual(@as(u12, 0x206), machine.pc);
+    // Read now, the key stays held for the rest of this frame only.
+    try testing.expect(machine.keys[0x5]);
+    machine.tickTimers();
+    try testing.expect(!machine.keys[0x5]);
+}
+
+test "hold_taps lets an unread tap go after max_tap_frames" {
+    var machine = try keyLoopMachine(true);
+    machine.setKey(0x5, true);
+    machine.setKey(0x5, false);
+    for (0..max_tap_frames - 1) |_| machine.tickTimers();
+    try testing.expect(machine.keys[0x5]);
+    machine.tickTimers();
+    try testing.expect(!machine.keys[0x5]);
+}
+
+test "hold_taps lets a key held past its check go at its release" {
+    var machine = try keyLoopMachine(true);
+    machine.setKey(0x5, true);
+    try machine.step();
+    machine.tickTimers();
+    machine.setKey(0x5, false);
+    try testing.expect(!machine.keys[0x5]);
+}
+
+test "hold_taps turned off lets the taps it holds go at once" {
+    var machine = try keyLoopMachine(true);
+    machine.setKey(0x5, true);
+    machine.setKey(0x5, false);
+    machine.setHoldTaps(false);
+    try testing.expect(!machine.keys[0x5]);
+}
+
+test "hold_taps lets a tap end an FX0A wait" {
+    var machine: Machine = .init(0, .octo);
+    try machine.loadRom(&.{ 0xF3, 0x0A });
+    machine.setHoldTaps(true);
+    // Pressed and let go before the instruction runs.
+    machine.setKey(0xB, true);
+    machine.setKey(0xB, false);
+    try machine.step();
+    try testing.expectEqual(@as(?u4, 0xB), machine.pending_key);
+    // The wait ends once the tap lets go, at the end of the frame.
+    machine.tickTimers();
+    try machine.step();
+    try testing.expectEqual(@as(u12, program_start + 2), machine.pc);
+    try testing.expectEqual(@as(u8, 0xB), machine.v[3]);
 }
 
 test "FX1E adds VX to I without touching VF" {

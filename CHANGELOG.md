@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-08
+
+The first stable release: CHIP-8, SUPER-CHIP and XO-CHIP in the terminal and in the browser, with a debugger in the terminal.
+
+### Added
+
+- **Quick taps** - an option holds a quick key tap until the program checks the key, for games like Dino Run that look at the keys every few frames: `--hold-taps` or T in the terminal, the Machine panel in the browser; it is off by default, as in Octo.
+
 ## [0.13.0] - 2026-12-08
 
 The terminal gains a debugger, to follow what a program does one instruction at a time.

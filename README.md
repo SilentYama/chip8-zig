@@ -21,8 +21,6 @@ It started as a plain CHIP-8 emulator, hence the name, and later took on the two
 - XO-CHIP: 64 KB of memory, four colours and sound patterns.
 - Tested against [Timendus' CHIP-8 test suite](https://github.com/Timendus/chip8-test-suite).
 
-`ROADMAP.md` lists what comes next.
-
 ## About CHIP-8
 
 CHIP-8 is a small virtual machine from the 1970s, made so that games could be written once and run on the hobby computers of the time, starting with the COSMAC VIP.
@@ -70,6 +68,7 @@ Run `chip8 path/to/rom.ch8` to play a ROM of your own.
 | P | Pause or resume |
 | N | Run one instruction, pausing first |
 | Tab, in a game | Show or hide the debugger |
+| T | Hold quick taps, or stop holding them |
 
 The 16 keys of the keypad sit on the left side of the keyboard, in the same grid:
 
@@ -118,6 +117,12 @@ For a ROM of your own, `--quirks` picks a profile:
 - `schip`: SUPER-CHIP as modern interpreters run it.
 - `schip-legacy`: SUPER-CHIP 1.1 as it ran on the HP 48.
 
+### Quick taps
+
+As in Octo, a key counts only while it is down, so a game that looks at the keys every few frames, like Dino Run, can miss a quick tap.
+`--hold-taps`, or T during a game, holds a tap until the program checks that key, for half a second at most.
+The debugger's status line shows which way it is; in the browser, the Machine panel has the same option.
+
 ### Headless mode
 
 `chip8 --headless path/to/rom.ch8` runs a ROM without the UI for a fixed number of instructions, then prints the final screen as text.
@@ -134,7 +139,7 @@ The page has:
 - the keyboard as in the terminal, or the keypad on the page;
 - real sound, XO-CHIP's sound patterns included, with an on/off switch;
 - the program's platform and resolution above the screen, and a light that comes on when a game saves its high score;
-- a Machine panel to change a program's quirks and colours, remembered per program;
+- a Machine panel to change a program's quirks and colours, and to hold quick taps (see [Quick taps](#quick-taps)), remembered per program;
 - light and dark themes, and layouts for phones and tablets.
 
 The cartridges are CC0 games from the [CHIP-8 Archive](https://johnearnest.github.io/chip8Archive/), listed in `src/cartridges/README.md`.

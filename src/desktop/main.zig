@@ -1,7 +1,8 @@
 //! Desktop entry point: `chip8 <rom>` runs a ROM in the terminal UI,
 //! `chip8` alone offers the cartridges there, and `chip8 --headless <rom>`
 //! runs a ROM without the UI and prints the final screen as text.
-//! `--quirks` picks the interpreter the ROM was written for.
+//! `--quirks` picks the interpreter the ROM was written for, and
+//! `--hold-taps` holds a quick key tap until the program checks the key.
 
 const std = @import("std");
 const Io = std.Io;
@@ -33,11 +34,15 @@ pub fn main(init: std.process.Init) !void {
     // written in Octo and expect it. `--quirks vip` runs the classic ones.
     var quirks: chip8.Quirks = .octo;
     var quirks_named = false;
+    // Off unless asked for, as in Octo: a key counts only while it is down.
+    var hold_taps = false;
     var index: usize = 1;
     while (index < args.len) : (index += 1) {
         const arg = args[index];
         if (std.mem.eql(u8, arg, "--headless")) {
             run_headless = true;
+        } else if (std.mem.eql(u8, arg, "--hold-taps")) {
+            hold_taps = true;
         } else if (std.mem.eql(u8, arg, "--quirks")) {
             index += 1;
             if (index == args.len) exitWithUsage(args[0]);
@@ -49,10 +54,12 @@ pub fn main(init: std.process.Init) !void {
             exitWithUsage(args[0]);
         }
     }
+    // The headless runner reads no keys.
+    if (run_headless and hold_taps) exitWithUsage(args[0]);
     // Each cartridge brings its own quirks, and the headless runner needs a ROM.
     const path = rom_path orelse {
         if (run_headless or quirks_named) exitWithUsage(args[0]);
-        return tui.run(io, init.gpa, arena, init.environ_map, .cartridges);
+        return tui.run(io, init.gpa, arena, init.environ_map, .cartridges, hold_taps);
     };
 
     // The limit is one byte past the largest ROM that fits, so an oversized
@@ -76,7 +83,7 @@ pub fn main(init: std.process.Init) !void {
             .rom = rom,
             .name = std.fs.path.basename(path),
             .quirks = quirks,
-        } });
+        } }, hold_taps);
     }
 }
 
@@ -91,14 +98,19 @@ fn profileNamed(name: []const u8) ?chip8.Quirks {
 
 fn exitWithUsage(program: []const u8) noreturn {
     std.debug.print(
-        \\usage: {0s} [--headless] [--quirks octo|vip|schip|schip-legacy] <rom.ch8>
-        \\       {0s}
+        \\usage: {0s} [--quirks octo|vip|schip|schip-legacy] [--hold-taps] <rom.ch8>
+        \\       {0s} --headless [--quirks octo|vip|schip|schip-legacy] <rom.ch8>
+        \\       {0s} [--hold-taps]
         \\  without a ROM, the terminal UI offers the cartridges, games from the
         \\  CHIP-8 Archive
-        \\  --quirks  the interpreter the ROM was written for: Octo (the default),
-        \\            which most programs of the last decade expect, the COSMAC
-        \\            VIP, for classic programs, SUPER-CHIP as modern
-        \\            interpreters run it, or SUPER-CHIP 1.1 as it ran on the HP 48
+        \\  --quirks     the interpreter the ROM was written for: Octo (the
+        \\               default), which most programs of the last decade expect,
+        \\               the COSMAC VIP, for classic programs, SUPER-CHIP as modern
+        \\               interpreters run it, or SUPER-CHIP 1.1 as it ran on the
+        \\               HP 48
+        \\  --hold-taps  holds a quick key tap until the program checks the key,
+        \\               for games that look at the keys every few frames; T turns
+        \\               it on and off during a game
         \\
     , .{program});
     std.process.exit(2);
